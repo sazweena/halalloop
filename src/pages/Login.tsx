@@ -5,7 +5,7 @@ import { useToast } from "../components/ui";
 import { DEMO_ACCOUNTS, DEMO_PASSWORD } from "../data/seed";
 import { login, useUser } from "../data/store";
 
-const ICON = { sme: "🏭", driver: "🚛", port: "⚓", admin: "📊" } as const;
+const ICON = { sme: "🏭", admin: "📊" } as const;
 
 export default function Login() {
   const user = useUser();
@@ -51,7 +51,7 @@ export default function Login() {
               <span aria-hidden style={{ color: "var(--orange)", fontWeight: 800 }}>→</span>
             </button>
           ))}
-          <p className="tiny muted">Tip: open two browser tabs (e.g. Admin and Driver) to watch changes appear live.</p>
+          <p className="tiny muted">Inside the demo, use the switch at the top to jump between the two views at any time.</p>
         </div>
       </div>
     </div>

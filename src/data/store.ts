@@ -83,6 +83,16 @@ export function login(email: string, password: string): User | null {
   return u;
 }
 
+/** One-click demo sign-in for a role (used by the landing page and the view switch). */
+export function demoLogin(role: "sme" | "admin" | "driver" | "port"): User | null {
+  const email = { sme: "aida@halalloop.demo", admin: "ops@halalloop.demo", driver: "hafiz@halalloop.demo", port: "aisyah@halalloop.demo" }[role];
+  const u = state.users.find((x) => x.email === email);
+  if (!u) return null;
+  sessionStorage.setItem(SESSION, u.id);
+  sessionListeners.forEach((l) => l());
+  return u;
+}
+
 export function logout() {
   sessionStorage.removeItem(SESSION);
   sessionListeners.forEach((l) => l());

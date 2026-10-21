@@ -134,3 +134,43 @@ table.t td { padding: 10px; border-bottom: 1px solid var(--line); vertical-align
   .card { box-shadow: none; }
 }
 .noclick { pointer-events: none; opacity: 0.45; }
+
+/* demo bar + view switch */
+.demobar { position: sticky; top: 0; z-index: 30; height: 48px; background: #14141a; color: #fff; display: flex; align-items: center; gap: 10px; padding: 0 12px; }
+.seg { display: flex; background: rgba(255, 255, 255, 0.1); border-radius: 10px; padding: 3px; }
+.seg button { border: none; background: none; color: #ddd; font-weight: 700; font-size: 13px; padding: 6px 12px; border-radius: 8px; cursor: pointer; white-space: nowrap; }
+.seg button.on { background: #fff; color: var(--ink); }
+.dbtn { background: rgba(255, 255, 255, 0.12); border: none; color: #fff; font-weight: 600; font-size: 12.5px; padding: 7px 10px; border-radius: 9px; cursor: pointer; white-space: nowrap; }
+.admin .side { top: 48px; height: calc(100vh - 48px); }
+.admin { min-height: calc(100vh - 48px); }
+
+/* guide */
+.guide { position: fixed; right: 16px; bottom: 16px; z-index: 35; width: 330px; max-width: calc(100% - 32px); background: #fff; border-radius: 16px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.22); padding: 14px; display: grid; gap: 10px; border: 1px solid var(--line); }
+.guide-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.guide-list li { display: flex; gap: 10px; align-items: center; padding: 7px 8px; border-radius: 10px; font-size: 13px; }
+.guide-list li.now { background: var(--orange-soft); }
+.guide-list li.done b { color: var(--muted); text-decoration: line-through; font-weight: 600; }
+.gnum { width: 24px; height: 24px; flex: none; border-radius: 50%; display: grid; place-items: center; background: #eee; font-weight: 800; font-size: 12px; }
+.guide-list li.done .gnum { background: var(--green); color: #fff; }
+.guide-list li.now .gnum { background: var(--orange); color: #fff; }
+
+/* steppers */
+.track { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.track div { text-align: center; font-size: 12px; }
+.track i { display: block; height: 7px; border-radius: 4px; background: #e5e5e5; margin-bottom: 5px; }
+.track .on i { background: var(--orange); }
+.track .on { font-weight: 700; }
+.steps { display: grid; gap: 6px; }
+.step { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: #fff; font-size: 14px; }
+.step.done { background: var(--green-bg); border-color: #bfe3cc; }
+.step.now { border: 2px solid var(--orange); background: var(--orange-soft); }
+.step .who { margin-left: auto; font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+.big-cta { display: grid; gap: 8px; padding: 22px; border-radius: 18px; text-decoration: none; color: #fff; cursor: pointer; border: none; text-align: left; }
+.big-cta:hover { filter: brightness(1.05); }
+@media (max-width: 860px) {
+  .admin .side { top: 0; height: auto; }
+  .hide-sm { display: none; }
+  .guide { width: auto; left: 16px; }
+  .seg button { padding: 6px 8px; font-size: 12px; }
+}
+.main { padding-bottom: 140px; }

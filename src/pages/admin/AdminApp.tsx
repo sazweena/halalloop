@@ -1,10 +1,12 @@
 import { useState } from "react";
-import { Link, NavLink, Route, Routes, useNavigate, useParams } from "react-router-dom";
+import { Link, Route, Routes, useNavigate, useParams } from "react-router-dom";
+import { PageHead, Shell } from "../../components/Shell";
+import { Trip } from "./Trip";
 import { Empty, FillBar, Pill, Stat, Timeline, useAct } from "../../components/ui";
 import * as op from "../../data/ops";
 import { BOOKING_STATUS, usePassportLink } from "../../data/passport";
 import { ROUTE } from "../../data/seed";
-import { logout, resetDemo, useData } from "../../data/store";
+import { resetDemo, useData } from "../../data/store";
 import type { Departure, State } from "../../data/types";
 import { firstBroken } from "../../lib/ledger";
 import { BOOKING_FEE, COMMISSION_RATE, HALAL_READY_FEE, HALAL_READY_PARTNER_SHARE, PRICE_PER_PALLET, rm, tripEconomics } from "../../lib/pricing";
@@ -30,48 +32,36 @@ function revenue(s: State) {
 
 export default function AdminApp() {
   const s = useData();
-  const nav = useNavigate();
   const pending = s.smes.filter((x) => x.status === "pending").length;
-  const alerts = s.alerts.filter((a) => a.open).length;
+  const alerts = s.alerts.filter((a) => a.open && a.level !== "info").length;
   const toRelease = s.payouts.filter((p) => p.status === "held").length;
-  const links: [string, string, string, number][] = [
-    ["/admin", "📊", "Overview", alerts],
-    ["/admin/lorries", "🚛", "Lorries & routes", 0],
-    ["/admin/smes", "🏭", "SMEs", pending],
-    ["/admin/hauliers", "🪪", "Lorry companies", 0],
-    ["/admin/payouts", "💸", "Payouts", toRelease],
-    ["/admin/ledger", "⛓", "Halal ledger", 0],
-    ["/admin/settings", "⚙️", "Settings", 0],
-  ];
+  const live = s.departures.find((d) => ["assigned", "loading", "in_transit", "arrived"].includes(d.status) || (d.status === "delivered" && s.payouts.some((p) => p.depId === d.id && p.status === "held")));
   return (
-    <div className="admin">
-      <nav className="side">
-        <div className="row brand" style={{ padding: "4px 8px 16px" }}>
-          <img src="./logo.png" alt="" width={36} height={36} style={{ background: "#fff", borderRadius: 9, padding: 2 }} />
-          <div><b>HalalLoop</b><div className="tiny" style={{ opacity: 0.8 }}>Operations console</div></div>
-        </div>
-        {links.map(([to, icon, label, badge]) => (
-          <NavLink key={to} to={to} end={to === "/admin"}>
-            <span aria-hidden>{icon}</span>{label}{badge > 0 && <span className="badge">{badge}</span>}
-          </NavLink>
-        ))}
-        <div className="foot" style={{ marginTop: "auto", padding: 8 }}>
-          <button className="btn ghost sm block" onClick={() => { logout(); nav("/login"); }}>Log out</button>
-        </div>
-      </nav>
-      <main className="main">
-        <Routes>
-          <Route index element={<Overview />} />
-          <Route path="lorries" element={<Lorries />} />
-          <Route path="lorries/:id" element={<LorryDetail />} />
-          <Route path="smes" element={<Smes />} />
-          <Route path="hauliers" element={<Hauliers />} />
-          <Route path="payouts" element={<Payouts />} />
-          <Route path="ledger" element={<Ledger />} />
-          <Route path="settings" element={<Settings />} />
-        </Routes>
-      </main>
-    </div>
+    <Shell
+      view="admin"
+      nav={[
+        { to: "/ops", icon: "📊", label: "Control tower", badge: alerts, end: true },
+        { to: "/ops/lorries", icon: "🚛", label: "Lorries (load board)" },
+        { to: live ? `/ops/trip/${live.id}` : "/ops/trip", icon: "📍", label: "Live trip", badge: live ? 1 : 0 },
+        { to: "/ops/smes", icon: "🏭", label: "SMEs & certificates", badge: pending },
+        { to: "/ops/partners", icon: "🪪", label: "Lorry partners" },
+        { to: "/ops/payouts", icon: "💸", label: "Payouts", badge: toRelease },
+        { to: "/ops/ledger", icon: "⛓", label: "Halal ledger" },
+      ]}
+    >
+      <Routes>
+        <Route index element={<Overview />} />
+        <Route path="lorries" element={<Lorries />} />
+        <Route path="lorries/:id" element={<LorryDetail />} />
+        <Route path="trip" element={<Trip />} />
+        <Route path="trip/:id" element={<Trip />} />
+        <Route path="smes" element={<Smes />} />
+        <Route path="partners" element={<Hauliers />} />
+        <Route path="payouts" element={<Payouts />} />
+        <Route path="ledger" element={<Ledger />} />
+        <Route path="settings" element={<Settings />} />
+      </Routes>
+    </Shell>
   );
 }
 
@@ -85,10 +75,8 @@ function Overview() {
   const broken = s.seals.filter((x) => x.status === "broken").length;
   return (
     <div className="stack lg">
-      <div className="row between wrap">
-        <div><h1>Good day, Ops team</h1><p className="muted small">Live view of the HalalLoop network (demo data).</p></div>
-        <Link to="/admin/lorries" className="btn">Manage this week's lorries</Link>
-      </div>
+      <PageHead title="Control tower" note="The whole HalalLoop network on one screen: what needs action, how full the lorries are, and any halal exceptions." />
+      <Todo />
       <div className="grid4">
         <Stat v={s.smes.filter((x) => x.status === "approved").length} l="active certified SMEs" />
         <Stat v={`${Math.round(avgFill * 100)}%`} l="average lorry fill (delivered)" />
@@ -102,14 +90,14 @@ function Overview() {
           <h2>Live lorries</h2>
           {!active.length && <p className="muted small">No active lorries.</p>}
           {active.map((d) => (
-            <Link key={d.id} to={`/admin/lorries/${d.id}`} className="stack" style={{ textDecoration: "none", color: "inherit", gap: 6, borderBottom: "1px solid var(--line)", paddingBottom: 10 }}>
+            <Link key={d.id} to={`/ops/lorries/${d.id}`} className="stack" style={{ textDecoration: "none", color: "inherit", gap: 6, borderBottom: "1px solid var(--line)", paddingBottom: 10 }}>
               <div className="row between"><b>{d.code} · {op.fmtDate(d.date)}</b><Pill kind={DEP_STATUS[d.status][1]}>{DEP_STATUS[d.status][0]}</Pill></div>
               <FillBar others={op.palletsOn(s, d.id)} />
             </Link>
           ))}
         </div>
         <div className="card stack">
-          <h2>Alerts</h2>
+          <h2>Exceptions & alerts</h2>
           {!s.alerts.length && <p className="muted small">All clear.</p>}
           {s.alerts.slice(0, 8).map((a) => (
             <div key={a.id} className={`card ${a.level === "bad" ? "bad" : a.level === "warn" ? "warn" : ""} row between small`} style={{ boxShadow: "none", opacity: a.open ? 1 : 0.55 }}>
@@ -123,6 +111,34 @@ function Overview() {
   );
 }
 
+function Todo() {
+  const s = useData();
+  const pending = s.smes.filter((x) => x.status === "pending");
+  const toClose = s.departures.filter((d) => d.status === "open" && op.palletsOn(s, d.id) > 0);
+  const toAssign = s.departures.filter((d) => d.status === "closed");
+  const running = s.departures.filter((d) => ["assigned", "loading", "in_transit", "arrived"].includes(d.status));
+  const toPay = s.payouts.filter((p) => p.status === "held");
+  const items: [string, string, string][] = [
+    ...pending.map((x) => ["🏭", `Check ${x.company}'s halal certificate`, "/ops/smes"] as [string, string, string]),
+    ...toClose.map((d) => ["🚛", `${d.code}: ${op.palletsOn(s, d.id)}/14 pallets booked · close bookings when ready`, `/ops/lorries/${d.id}`] as [string, string, string]),
+    ...toAssign.map((d) => ["🪪", `${d.code}: assign a certified lorry`, `/ops/lorries/${d.id}`] as [string, string, string]),
+    ...running.map((d) => ["📍", `${d.code}: trip in progress`, `/ops/trip/${d.id}`] as [string, string, string]),
+    ...toPay.map((p) => ["💸", `${op.dep(s, p.depId).code}: release ${rm(p.amount)} to the lorry company`, `/ops/trip/${p.depId}`] as [string, string, string]),
+  ];
+  return (
+    <div className="card stack">
+      <h2>Today's to-do ({items.length})</h2>
+      {!items.length && <p className="small muted">Nothing waiting. 🎉</p>}
+      {items.map(([icon, text, to], i) => (
+        <Link key={i} to={to} className="row between" style={{ textDecoration: "none", color: "inherit", borderBottom: "1px solid var(--line)", paddingBottom: 8 }}>
+          <span className="row"><span style={{ fontSize: 20 }}>{icon}</span><span className="small">{text}</span></span>
+          <span className="btn sm">Open</span>
+        </Link>
+      ))}
+    </div>
+  );
+}
+
 function Lorries() {
   const s = useData();
   const act = useAct();
@@ -131,15 +147,15 @@ function Lorries() {
   return (
     <div className="stack lg">
       <div className="row between wrap">
-        <div><h1>Lorries & routes</h1><p className="muted small">Each weekly lorry: take bookings → close → assign a certified lorry → track → pay out.</p></div>
-        <button className="btn" onClick={() => { const r = act((st) => op.openDeparture(st, ROUTE), "New weekly lorry opened for bookings."); if (r) nav(`/admin/lorries/${r.value.id}`); }}>+ Open next week's lorry</button>
+        <PageHead title="Lorries (load board)" note="Every weekly shared lorry: take bookings → close → assign a certified lorry → run the trip → pay out." />
+        <button className="btn" onClick={() => { const r = act((st) => op.openDeparture(st, ROUTE), "New weekly lorry opened for bookings."); if (r) nav(`/ops/lorries/${r.value.id}`); }}>+ Open next week's lorry</button>
       </div>
       <div className="card tablewrap">
         <table className="t">
           <thead><tr><th>Lorry</th><th>Departure</th><th>Route</th><th>Fill</th><th>Lorry company</th><th>Status</th></tr></thead>
           <tbody>
             {deps.map((d) => (
-              <tr key={d.id} style={{ cursor: "pointer" }} onClick={() => nav(`/admin/lorries/${d.id}`)}>
+              <tr key={d.id} style={{ cursor: "pointer" }} onClick={() => nav(`/ops/lorries/${d.id}`)}>
                 <td><b>{d.code}</b></td>
                 <td>{op.fmtDate(d.date)}</td>
                 <td className="small">{d.route}</td>
@@ -173,7 +189,7 @@ function LorryDetail() {
 
   return (
     <div className="stack lg">
-      <Link to="/admin/lorries" className="small">← All lorries</Link>
+      <Link to="/ops/lorries" className="small">← All lorries</Link>
       <div className="row between wrap">
         <div><h1>{d.code}</h1><p className="muted small">{d.route} · departs {op.fmtTime(d.date)} · bookings close {op.fmtTime(d.cutoff)}</p></div>
         <Pill kind={DEP_STATUS[d.status][1]}>{DEP_STATUS[d.status][0]}</Pill>
@@ -209,7 +225,8 @@ function LorryDetail() {
                 {h && <div className="card ok small">Assigned: <b>{h.plate}</b> · {h.name} · driver {h.driver}</div>}
               </>
             )}
-            {["loading", "in_transit", "arrived"].includes(d.status) && <p className="small">Run in progress with <b>{h?.plate}</b>. Updates appear here live as the driver and port scan.</p>}
+            {d.status === "assigned" && <Link className="btn maroon block" to={`/ops/trip/${d.id}`}>▶ Run the live trip</Link>}
+            {["loading", "in_transit", "arrived"].includes(d.status) && <><p className="small">Trip in progress with <b>{h?.plate}</b>.</p><Link className="btn maroon block" to={`/ops/trip/${d.id}`}>Open live trip</Link></>}
             {d.status === "delivered" && payout && (
               <>
                 <div className="card ok small">Delivered and signed by {d.pod?.name} at {d.pod && op.fmtTime(d.pod.at)}.</div>
@@ -271,7 +288,7 @@ function Smes() {
   const list = s.smes.filter((x) => tab === "all" || x.status === tab);
   return (
     <div className="stack lg">
-      <h1>SMEs</h1>
+      <PageHead title="SMEs & certificates" note="No halal certificate, no booking. New SMEs wait here until we check their JAKIM certificate." />
       <div className="row wrap">
         {(["all", "pending", "halal_ready"] as const).map((t) => (
           <button key={t} className={`btn sm ${tab === t ? "" : "ghost"}`} onClick={() => setTab(t)}>
@@ -317,8 +334,7 @@ function Hauliers() {
   const now = Date.now();
   return (
     <div className="stack lg">
-      <h1>Lorry companies</h1>
-      <p className="muted small">Only MS 2400-certified (halal transport) lorry companies can be assigned. Expiring certificates are blocked automatically.</p>
+      <PageHead title="Lorry partners" note="Only MS 2400-certified (halal transport) lorry companies can be assigned. Expiring certificates are blocked automatically." />
       <div className="card tablewrap">
         <table className="t">
           <thead><tr><th>Company</th><th>Lorry</th><th>Driver</th><th>MS 2400 certificate</th><th>Trips</th></tr></thead>
@@ -347,8 +363,7 @@ function Payouts() {
   const act = useAct();
   return (
     <div className="stack lg">
-      <h1>Payouts to lorry companies</h1>
-      <p className="muted small">SME payments are held by the payment partner and released (85%) only after the port signs for the load.</p>
+      <PageHead title="Payouts" note="SME payments are held by the payment partner. The lorry company's 85% is released only after the port signs for the load." />
       {!s.payouts.length && <Empty>No payouts yet.</Empty>}
       {s.payouts.map((p) => {
         const d = op.dep(s, p.depId);
@@ -375,8 +390,7 @@ function Ledger() {
   const link = usePassportLink(s, b);
   return (
     <div className="stack lg">
-      <h1>Halal ledger</h1>
-      <p className="muted small">Every check is written to a tamper-evident chain: each step carries the fingerprint (SHA-256 hash) of the one before, so no one, including us, can quietly change history.</p>
+      <PageHead title="Halal ledger" note="Every check is written to a tamper-evident chain: each step carries the fingerprint (SHA-256 hash) of the one before, so no one, including us, can quietly change history." />
       <select className="input" value={id} onChange={(e) => setId(e.target.value)} style={{ maxWidth: 520 }}>
         {live.map((x) => <option key={x.id} value={x.id}>{x.code} · {op.sme(s, x.smeId).company} · {op.fmtDate(op.dep(s, x.depId).date)}</option>)}
       </select>
@@ -402,7 +416,7 @@ function Settings() {
   const act = useAct();
   return (
     <div className="stack lg">
-      <h1>Settings</h1>
+      <PageHead title="Settings" note="Demo controls and how this build goes live." />
       <div className="card stack">
         <h2>Demo data</h2>
         <p className="small">Put every account, booking and lorry back to the starting demo week (two SMEs booked on this week's lorry, last week's trip delivered).</p>

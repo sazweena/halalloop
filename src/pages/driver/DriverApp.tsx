@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { Route, Routes } from "react-router-dom";
-import { Empty, MobileShell, Pill, Scanner, Stat, readPhoto, useAct, useToast } from "../../components/ui";
+import { Empty, MobileShell, Pill, Scanner, Stat, readPhoto, samplePhoto, useAct, useToast } from "../../components/ui";
 import * as op from "../../data/ops";
 import { run, useData, useUser } from "../../data/store";
 import type { Departure } from "../../data/types";
@@ -20,19 +20,6 @@ export default function DriverApp() {
       </Routes>
     </MobileShell>
   );
-}
-
-/** A plain picture of an empty lorry for laptops with no camera. */
-function samplePhoto() {
-  const c = document.createElement("canvas");
-  c.width = 480; c.height = 270;
-  const g = c.getContext("2d")!;
-  g.fillStyle = "#d9dde3"; g.fillRect(0, 0, 480, 270);
-  g.fillStyle = "#f4f5f7"; g.fillRect(60, 40, 360, 190);
-  g.strokeStyle = "#9aa3ad"; g.lineWidth = 4; g.strokeRect(60, 40, 360, 190);
-  g.fillStyle = "#1e8e4e"; g.font = "bold 22px sans-serif"; g.fillText("Empty & clean ✓", 150, 145);
-  g.fillStyle = "#555"; g.font = "14px sans-serif"; g.fillText(new Date().toLocaleString("en-MY"), 70, 255);
-  return c.toDataURL("image/jpeg", 0.7);
 }
 
 function Today() {

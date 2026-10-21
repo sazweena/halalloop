@@ -6,10 +6,8 @@ import type { State } from "./types";
 // realistic week straight away. "Reset demo data" in the admin console rebuilds it.
 export const DEMO_PASSWORD = "halal123";
 export const DEMO_ACCOUNTS = [
-  { role: "sme", email: "aida@halalloop.demo", label: "SME · Puan Aida", note: "Book pallets, pay, get the Halal Passport" },
-  { role: "driver", email: "hafiz@halalloop.demo", label: "Driver · Hafiz", note: "Clean-lorry check, scan seals, deliver" },
-  { role: "port", email: "aisyah@halalloop.demo", label: "Port · Aisyah", note: "Check seals, sign for the load" },
-  { role: "admin", email: "ops@halalloop.demo", label: "HalalLoop admin", note: "Approve SMEs, plan lorries, pay out" },
+  { role: "sme", email: "aida@halalloop.demo", label: "SME Portal · Puan Aida", note: "What HalalLoop does for the exporter: book, pay, Halal Passport" },
+  { role: "admin", email: "ops@halalloop.demo", label: "Operations · HalalLoop team", note: "How it really works: lorries, live trip, seals, payouts, ledger" },
 ] as const;
 
 export const ROUTE = "Kedah Halal Park → Penang Port";
@@ -53,9 +51,9 @@ export function buildSeed(now = Date.now()): State {
     { id: "U-BH", email: "halia@halalloop.demo", name: "Cik Halia", role: "sme", pass, smeId: "SME-BH" },
     { id: "U-RU", email: "zul@halalloop.demo", name: "Encik Zul", role: "sme", pass, smeId: "SME-RU" },
     { id: "U-KML", email: "maklong@halalloop.demo", name: "Mak Long", role: "sme", pass, smeId: "SME-KML" },
-    { id: "U-HAFIZ", email: DEMO_ACCOUNTS[1].email, name: "Hafiz", role: "driver", pass, haulierId: "H-HAFIZ" },
-    { id: "U-AISYAH", email: DEMO_ACCOUNTS[2].email, name: "Aisyah", role: "port", pass },
-    { id: "U-OPS", email: DEMO_ACCOUNTS[3].email, name: "HalalLoop Ops", role: "admin", pass },
+    { id: "U-HAFIZ", email: "hafiz@halalloop.demo", name: "Hafiz", role: "driver", pass, haulierId: "H-HAFIZ" },
+    { id: "U-AISYAH", email: "aisyah@halalloop.demo", name: "Aisyah", role: "port", pass },
+    { id: "U-OPS", email: "ops@halalloop.demo", name: "HalalLoop Ops", role: "admin", pass },
   );
 
   const next = upcomingThursday(now);

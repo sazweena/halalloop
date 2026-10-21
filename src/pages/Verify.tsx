@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { Pill, Scanner, Timeline } from "../components/ui";
 import { fmtDate } from "../data/ops";
 import { decodePassport, verifyWire, type VerifiedPassport, type Wire } from "../lib/passportLink";
+import { VERIFIED_KEY } from "../data/story";
 
 /** Public page anyone opens from a Halal Passport QR. No login needed. */
 export default function Verify() {
@@ -18,7 +19,10 @@ export default function Verify() {
     setWire(null);
     setErr("");
     if (!code) return;
-    decodePassport(code).then(setWire, () => setErr("This QR is not a valid HalalLoop passport."));
+    decodePassport(code).then((w) => {
+      setWire(w);
+      if (verifyWire(w).intact) try { localStorage.setItem(VERIFIED_KEY, w.id); } catch { /* ignore */ }
+    }, () => setErr("This QR is not a valid HalalLoop passport."));
   }, [code]);
 
   const openLink = (text: string) => {

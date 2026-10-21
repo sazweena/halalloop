@@ -1,18 +1,17 @@
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { demoLogin } from "../data/store";
 import { OWN_LORRY_PER_PALLET, PRICE_PER_PALLET } from "../lib/pricing";
 
-const STEPS = [
-  ["📦", "Pool", "Book pallets on a shared, halal-certified lorry. Pay per pallet, not per lorry."],
-  ["🏷️", "Seal", "Every pallet gets a numbered halal seal. Only booked, certified goods can board."],
-  ["📷", "Scan", "The driver scans every seal at every stop. Unknown pallets are refused."],
-  ["✅", "Prove", "Your buyer scans one QR and sees the whole halal trip, recorded so no one can change it."],
-];
-
 export default function Landing() {
+  const nav = useNavigate();
+  const enter = (role: "sme" | "admin") => {
+    demoLogin(role);
+    nav(role === "sme" ? "/sme" : "/ops");
+  };
   return (
     <div>
-      <section className="hero" style={{ padding: "28px 20px 40px" }}>
-        <div style={{ maxWidth: 1000, margin: "0 auto" }} className="stack lg">
+      <section className="hero" style={{ padding: "26px 20px 70px" }}>
+        <div style={{ maxWidth: 1060, margin: "0 auto" }} className="stack lg">
           <div className="row between">
             <div className="row">
               <img src="./logo.png" alt="HalalLoop logo" width={44} height={44} style={{ background: "#fff", borderRadius: 10, padding: 3 }} />
@@ -20,36 +19,36 @@ export default function Landing() {
             </div>
             <Link to="/login" className="btn ghost sm" style={{ color: "var(--maroon)" }}>Log in</Link>
           </div>
-          <div className="stack" style={{ maxWidth: 680, marginTop: 18 }}>
-            <h1 style={{ fontSize: "clamp(30px, 6vw, 48px)" }}>Share the lorry. Keep it halal. Prove it.</h1>
+          <div className="stack" style={{ maxWidth: 720, marginTop: 10 }}>
+            <h1 style={{ fontSize: "clamp(30px, 6vw, 50px)" }}>Share the lorry. Keep it halal. Prove it.</h1>
             <p style={{ fontSize: 18, opacity: 0.92 }}>
-              Halal-certified lorries that small halal exporters share, paying per pallet, from northern halal parks to Penang Port.
+              Small halal exporters share halal-certified lorries and pay per pallet: <b>RM{PRICE_PER_PALLET}</b> instead of <b>RM{OWN_LORRY_PER_PALLET}</b>. Every pallet is sealed and scanned, and buyers verify the trip with one QR code.
             </p>
-            <div className="row wrap" style={{ marginTop: 6 }}>
-              <Link to="/login" className="btn" style={{ background: "#fff", color: "var(--maroon)" }}>Log in to HalalLoop</Link>
-              <Link to="/signup" className="btn" style={{ background: "rgba(255,255,255,.16)" }}>Register your SME</Link>
-              <Link to="/verify" className="btn" style={{ background: "rgba(255,255,255,.16)" }}>Verify a Halal Passport</Link>
-            </div>
           </div>
         </div>
       </section>
-      <section style={{ maxWidth: 1000, margin: "-22px auto 0", padding: "0 16px 40px" }} className="stack lg">
-        <div className="grid4">
-          <div className="card stat"><div className="v" style={{ color: "var(--green)" }}>RM{PRICE_PER_PALLET}</div><div className="l">per pallet on a shared certified lorry</div></div>
-          <div className="card stat"><div className="v" style={{ textDecoration: "line-through", color: "var(--red)" }}>RM{OWN_LORRY_PER_PALLET}</div><div className="l">per pallet on your own half-empty lorry</div></div>
-          <div className="card stat"><div className="v">48 h</div><div className="l">lorry companies paid after delivery</div></div>
-          <div className="card stat"><div className="v">0</div><div className="l">non-halal goods allowed on board</div></div>
+      <section style={{ maxWidth: 1060, margin: "-48px auto 0", padding: "0 16px 40px" }} className="stack lg">
+        <div className="grid2">
+          <button className="big-cta" style={{ background: "var(--maroon)" }} onClick={() => enter("sme")}>
+            <span style={{ fontSize: 36 }}>🏭</span>
+            <b style={{ fontSize: 24 }}>SME Portal</b>
+            <span style={{ opacity: 0.9 }}>See it as Puan Aida, a sambal maker in Kedah: book 4 pallets, pay a fixed price, and get a Halal Passport for her buyer.</span>
+            <span className="btn" style={{ background: "#fff", color: "var(--maroon)", justifySelf: "start", marginTop: 6 }}>Open SME Portal →</span>
+          </button>
+          <button className="big-cta" style={{ background: "var(--navy)" }} onClick={() => enter("admin")}>
+            <span style={{ fontSize: 36 }}>📊</span>
+            <b style={{ fontSize: 24 }}>Operations Control Tower</b>
+            <span style={{ opacity: 0.9 }}>See how it really works: fill the lorry, assign a certified lorry, run the trip seal by seal, pay the lorry company, and check the halal ledger.</span>
+            <span className="btn" style={{ background: "#fff", color: "var(--navy)", justifySelf: "start", marginTop: 6 }}>Open Operations →</span>
+          </button>
         </div>
-        <div className="grid4">
-          {STEPS.map(([icon, t, d]) => (
-            <div className="card row" key={t} style={{ alignItems: "flex-start" }}>
-              <span style={{ fontSize: 30 }}>{icon}</span>
-              <div><h3>{t}</h3><p className="muted small">{d}</p></div>
-            </div>
-          ))}
-        </div>
+        <Link to="/verify" className="card row" style={{ textDecoration: "none", color: "inherit" }}>
+          <span style={{ fontSize: 30 }}>✅</span>
+          <div className="grow"><b>Verify a Halal Passport</b><div className="small muted">For buyers: scan the QR on a shipment to check its halal trip. No account needed.</div></div>
+          <span className="btn ghost sm">Open</span>
+        </Link>
         <p className="tiny muted" style={{ textAlign: "center" }}>
-          HalalLoop never issues halal certificates. JAKIM certifies the product; we protect it on the road.
+          Demo with sample data. A step-by-step guide opens inside. HalalLoop never issues halal certificates; JAKIM certifies the product, we protect it on the road.
         </p>
       </section>
     </div>
