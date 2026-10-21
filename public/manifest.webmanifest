@@ -1,0 +1,14 @@
+{
+  "name": "HalalLoop",
+  "short_name": "HalalLoop",
+  "description": "Shared halal-certified lorries for small halal exporters, with a verifiable Halal Passport.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f7f4f3",
+  "theme_color": "#7a0e0e",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
