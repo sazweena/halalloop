@@ -12,10 +12,7 @@ import { ROUTE } from "../../data/seed";
 import { resetDemo, useData } from "../../data/store";
 import type { Departure, State } from "../../data/types";
 import { firstBroken } from "../../lib/ledger";
-import { BOOKING_FEE, COMMISSION_RATE, HAULIER_SHARE, PRICE_PER_PALLET, rm, tripEconomics } from "../../lib/pricing";
-
-const DISPATCH_MIN = 10; // a run leaves once 10+ pallets are booked
-const HAULIER_FLOOR = 1500; // RM guaranteed to the lorry company per run
+import { BOOKING_FEE, COMMISSION_RATE, DISPATCH_MIN, HAULIER_FLOOR, HAULIER_SHARE, PRICE_PER_PALLET, rm, tripEconomics } from "../../lib/pricing";
 
 const DEP_STATUS: Record<Departure["status"], [string, string]> = {
   open: ["Taking bookings", "info"],
@@ -122,7 +119,7 @@ function Overview() {
         <div className="card stack">
           <h2>Exceptions &amp; alerts</h2>
           {!s.alerts.length && <p className="muted small">All clear. Alerts appear here if a seal breaks, a pallet is refused or a lorry leaves its route.</p>}
-          {s.alerts.slice(0, 8).map((a) => (
+          {s.alerts.filter((a) => a.open || a.level !== "info").slice(0, 8).map((a) => (
             <div key={a.id} className={`card ${a.level === "bad" ? "bad" : a.level === "warn" ? "warn" : ""} row between small`} style={{ boxShadow: "none", opacity: a.open ? 1 : 0.55 }}>
               <div className="row" style={{ alignItems: "flex-start" }}>{a.level === "bad" ? <AlertTriangle size={16} color="var(--red)" /> : null}<div><b>{a.text}</b><div className="tiny muted">{op.fmtTime(a.ts)} · {op.dep(s, a.depId).code}</div></div></div>
               {a.open && <button className="btn ghost sm" onClick={() => act((st) => op.resolveAlert(st, a.id))}>Done</button>}
@@ -200,7 +197,7 @@ function LorryDetail() {
   const s = useData();
   const act = useAct();
   const d = s.departures.find((x) => x.id === id);
-  const [hId, setHId] = useState(s.hauliers[0]?.id ?? "");
+  const [hId, setHId] = useState((s.hauliers.find((x) => x.expiry >= (s.departures.find((y) => y.id === id)?.date ?? 0)) ?? s.hauliers[0])?.id ?? "");
   if (!d) return <Empty>Lorry not found.</Empty>;
   const bs = op.bookingsOf(s, d.id);
   const paid = bs.filter((b) => b.status !== "unpaid");
@@ -238,17 +235,17 @@ function LorryDetail() {
                   ? <div className="card ok small">{pallets} pallets booked: enough for this lorry to leave (rule: {DISPATCH_MIN}+).</div>
                   : <div className="card warn small">{pallets} pallets booked. Our rule is {DISPATCH_MIN}+ to leave; under that, pallets roll to the next run.</div>}
                 <p className="small muted">Closing plans one pickup round. Unpaid reservations are released.</p>
-                <button className="btn block" onClick={() => act((st) => op.closeBookings(st, d.id), "Bookings closed and route planned.")}>Close bookings & plan route</button>
+                <button className="btn block" onClick={() => { if (pallets < DISPATCH_MIN && !confirm(`Only ${pallets} pallets are booked. Our rule is ${DISPATCH_MIN}+.\n\nOK = run anyway (HalalLoop tops the lorry company up to ${rm(HAULIER_FLOOR)}, about ${rm(HAULIER_FLOOR - pallets * PRICE_PER_PALLET * HAULIER_SHARE)}).\nCancel = keep taking bookings; unfilled pallets roll to next week.`)) return; act((st) => op.closeBookings(st, d.id), "Bookings closed and route planned."); }}>Close bookings &amp; plan route</button>
               </>
             )}
             {(d.status === "closed" || d.status === "assigned") && (
               <>
                 <label className="field">Assign a halal-certified lorry
                   <select className="input" aria-label="Lorry company" value={hId} onChange={(e) => setHId(e.target.value)}>
-                    {s.hauliers.map((x) => <option key={x.id} value={x.id}>{x.plate} · {x.name} · MS 2400-1 to {op.fmtDateY(x.expiry)}</option>)}
+                    {s.hauliers.map((x) => <option key={x.id} value={x.id} disabled={x.expiry < d.date}>{x.plate} · {x.name} · certified to {op.fmtDateY(x.expiry)}{x.expiry < d.date ? " (expires before trip)" : ""}</option>)}
                   </select>
                 </label>
-                <button className="btn block" onClick={() => act((st) => op.assignLorry(st, d.id, hId), "Lorry assigned. The driver can see the run now.")}>{d.status === "assigned" ? "Change lorry" : "Assign lorry"}</button>
+                <button className={`btn block ${d.status === "assigned" ? "ghost" : ""}`} onClick={() => act((st) => op.assignLorry(st, d.id, hId), "Lorry assigned. The driver can see the run now.")}>{d.status === "assigned" ? "Change lorry" : "Assign lorry"}</button>
                 {h && <div className="card ok small">Assigned: <b>{h.plate}</b> · {h.name} · driver {h.driver}</div>}
               </>
             )}
@@ -274,7 +271,7 @@ function LorryDetail() {
             {econ.haulier < HAULIER_FLOOR && econ.bookings > 0 && <div className="row between small"><span>Top-up to the lorry company's {rm(HAULIER_FLOOR)} floor</span><b>−{rm(HAULIER_FLOOR - econ.haulier)}</b></div>}
             {(() => { const k = econ.keep - (econ.bookings > 0 ? Math.max(0, HAULIER_FLOOR - econ.haulier) : 0); return (
               <div className="row between" style={{ borderTop: "1px solid var(--line)", paddingTop: 8 }}><b>What HalalLoop keeps</b><b style={{ color: k < 0 ? "var(--red)" : "var(--green)" }}>{k < 0 ? "−" : ""}{rm(Math.abs(k))}</b></div>); })()}
-            <p className="tiny muted">The lorry company is guaranteed at least {rm(HAULIER_FLOOR)} per run. At {Math.round(econ.haulier)} ({Math.round(HAULIER_SHARE * 100)}%) {econ.haulier >= HAULIER_FLOOR ? "this run is above the floor, so no top-up." : `HalalLoop would top up ${rm(HAULIER_FLOOR - econ.haulier)}, which is why runs need ${DISPATCH_MIN}+ pallets.`}</p>
+            <p className="tiny muted">The lorry company is guaranteed at least {rm(HAULIER_FLOOR)} per run. At {rm(econ.haulier)} ({Math.round(HAULIER_SHARE * 100)}%) {econ.haulier >= HAULIER_FLOOR ? "this run is above the floor, so no top-up." : `HalalLoop would top up ${rm(HAULIER_FLOOR - econ.haulier)}, which is why runs need ${DISPATCH_MIN}+ pallets.`}</p>
           </div>
         </div>
         <div className="stack">

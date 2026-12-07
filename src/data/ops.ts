@@ -1,5 +1,5 @@
 import { append, type EventType } from "../lib/ledger";
-import { BOOKING_FEE, HAULIER_SHARE, LORRY_CAPACITY, PRICE_PER_PALLET, rm } from "../lib/pricing";
+import { BOOKING_FEE, HAULIER_FLOOR, HAULIER_SHARE, LORRY_CAPACITY, PRICE_PER_PALLET, rm } from "../lib/pricing";
 import { sha256 } from "../lib/sha256";
 import type { Booking, Departure, Seal, Sme, State } from "./types";
 
@@ -169,7 +169,7 @@ export function releasePayout(s: State, depId: string, now = Date.now()) {
   p.status = "released";
   p.releasedAt = now;
   const d = dep(s, depId);
-  recordRun(s, d, "payout", "Payment partner", "85% of pallet charges released to the lorry company", now);
+  recordRun(s, d, "payout", "Payment partner", "Lorry company paid (85% of pallet charges, floor applied if needed)", now);
   s.alerts.forEach((a) => a.depId === depId && a.level === "info" && (a.open = false));
 }
 
@@ -201,6 +201,10 @@ export function scanAtPickup(s: State, depId: string, code: string, by: string, 
     return { ok: false, msg: `${id || "This pallet"} is not on today's booking list. Do NOT load it. The team has been alerted.` };
   }
   if (seal.status !== "issued") return { ok: true, msg: `${id} was already scanned.` };
+  // The lorry works the stops in order: a seal can only be loaded at the factory the lorry is at.
+  const owner = s.bookings.find((x) => x.id === seal.bookingId)!.smeId;
+  const firstOpen = d.stops.find((sid) => sealsOf(s, depId).some((z) => z.status === "issued" && s.bookings.find((x) => x.id === z.bookingId)?.smeId === sid));
+  if (firstOpen && owner !== firstOpen) return { ok: false, msg: `${id} belongs to ${sme(s, owner).company}, a later stop. Finish loading at ${sme(s, firstOpen).company} first.` };
   seal.status = "loaded";
   const b = s.bookings.find((x) => x.id === seal.bookingId)!;
   record(b, "seal_pickup", by, `${id} loaded, seal intact`, now);
@@ -253,8 +257,13 @@ export function signDelivery(s: State, depId: string, name: string, signature: s
   d.status = "delivered";
   const bs = bookingsOf(s, depId);
   bs.forEach((b) => (b.status = "delivered"));
-  const pallets = palletsOn(s, depId);
-  recordRun(s, d, "delivered", name.trim(), `${pallets} pallets received · proof of delivery signed`, now);
-  s.payouts.push({ depId, haulierId: d.haulierId!, amount: Math.round(pallets * PRICE_PER_PALLET * HAULIER_SHARE), status: "held" });
-  alert(s, depId, "info", `Delivered. ${rm(Math.round(pallets * PRICE_PER_PALLET * HAULIER_SHARE))} ready to release to the lorry company.`, now);
+  const all = sealsOf(s, depId);
+  const held = all.filter((z) => z.status === "broken").length;
+  const good = all.length - held;
+  recordRun(s, d, "delivered", name.trim(), held ? `${good} pallets received · ${held} held (broken seal) · proof of delivery signed` : `${good} pallets received · proof of delivery signed`, now);
+  // 85% of pallet charges on intact pallets; the RM1,500 floor applies only to a clean run.
+  const share = Math.round(good * PRICE_PER_PALLET * HAULIER_SHARE);
+  const amount = held ? share : Math.max(share, HAULIER_FLOOR);
+  s.payouts.push({ depId, haulierId: d.haulierId!, amount, status: "held" });
+  alert(s, depId, "info", `Delivered. ${rm(amount)} ready to release to the lorry company${amount > share ? ` (85% + ${rm(amount - share)} top-up to the floor)` : ""}${held ? `; ${rm(Math.round(held * PRICE_PER_PALLET * HAULIER_SHARE))} withheld for ${held} held pallet(s)` : ""}.`, now);
 }

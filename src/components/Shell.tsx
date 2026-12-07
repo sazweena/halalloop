@@ -23,6 +23,16 @@ export function Shell({ view, nav, sect, children }: { view: View; nav: NavItem[
   const go = useNavigate();
   const [open, setOpen] = useState(false);
   const [more, setMore] = useState(false);
+  const sheetRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!more) return;
+    sheetRef.current?.querySelector("a")?.focus();
+    const key = (e: KeyboardEvent) => e.key === "Escape" && setMore(false);
+    const tap = (e: MouseEvent) => { if (!(e.target as HTMLElement).closest(".sheet, .morebtn")) setMore(false); };
+    document.addEventListener("keydown", key);
+    document.addEventListener("mousedown", tap);
+    return () => { document.removeEventListener("keydown", key); document.removeEventListener("mousedown", tap); };
+  }, [more]);
   const menuRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -82,7 +92,7 @@ export function Shell({ view, nav, sect, children }: { view: View; nav: NavItem[
         )}
       </nav>
       {more && (
-        <div className="sheet" role="menu" onClick={() => setMore(false)}>
+        <div className="sheet" role="menu" ref={sheetRef} onClick={() => setMore(false)}>
           {nav.slice(4).map((n) => (
             <NavLink key={n.to} to={n.to} end={n.end} role="menuitem"><n.icon size={18} />{n.label}{!!n.badge && <span className="pill orange" style={{ marginLeft: "auto" }}>{n.badge}</span>}</NavLink>
           ))}

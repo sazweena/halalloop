@@ -11,7 +11,7 @@ export const PAYMENT_INSURANCE_RATE = 0.018; // 1.5% payment + 0.3% insurance
 export const SEAL_COST_PER_PALLET = 2;
 
 export const rm = (n: number, dp = 0) =>
-  "RM" + n.toLocaleString("en-MY", { minimumFractionDigits: dp, maximumFractionDigits: dp });
+  (n < 0 ? "−RM" : "RM") + Math.abs(n).toLocaleString("en-MY", { minimumFractionDigits: dp, maximumFractionDigits: dp });
 
 export function quote(pallets: number) {
   const palletTotal = pallets * PRICE_PER_PALLET;
@@ -30,3 +30,7 @@ export function tripEconomics(pallets: number, smes: number) {
   const costs = bookings * PAYMENT_INSURANCE_RATE + pallets * SEAL_COST_PER_PALLET;
   return { bookings, haulier, commission, fees, costs, keep: commission + fees - costs, fill: pallets / LORRY_CAPACITY };
 }
+
+/** RM guaranteed to the lorry company per run; a run leaves at DISPATCH_MIN+ pallets, where 85% already covers it. */
+export const HAULIER_FLOOR = 1500;
+export const DISPATCH_MIN = 10;

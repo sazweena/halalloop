@@ -1,13 +1,19 @@
 import { useSyncExternalStore } from "react";
 import { sha256 } from "../lib/sha256";
 import { OpError } from "./ops";
-import { buildSeed } from "./seed";
+import { buildSeed, upcomingThursday } from "./seed";
+
+/** Every device seeded in the same week gets identical sample records (same fingerprints),
+ *  so a trip-record link shared from one phone checks out on another. Anchor = last Thursday 08:30. */
+function seedNow() {
+  return upcomingThursday(Date.now()) - 7 * 86_400_000 + 3_600_000;
+}
 import type { State, User } from "./types";
 
 // Storage adapter. Today it keeps the data in this browser (works offline at a
 // pitch venue). Going live means replacing load/save with calls to a cloud
 // database; every screen talks to the data only through `run` and `useData`.
-const KEY = "halalloop:data:v3";
+const KEY = "halalloop:data:v4";
 const SESSION = "halalloop:session";
 
 let state: State = load();
@@ -23,7 +29,7 @@ function load(): State {
   } catch {
     /* storage blocked or corrupt: start fresh */
   }
-  return buildSeed();
+  return buildSeed(seedNow());
 }
 
 function save() {
@@ -60,7 +66,7 @@ export function run<T>(fn: (draft: State) => T): { ok: true; value: T } | { ok: 
 }
 
 export function resetDemo() {
-  state = buildSeed();
+  state = buildSeed(seedNow());
   save();
 }
 

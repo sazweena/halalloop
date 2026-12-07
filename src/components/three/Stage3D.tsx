@@ -2,8 +2,13 @@ import { Component, lazy, Suspense, useMemo, type ReactNode } from "react";
 import type { LoadSlot } from "./LoadScene";
 import type { RouteProps } from "./RouteScene";
 
-const RouteScene = lazy(() => import("./RouteScene"));
-const LoadScene = lazy(() => import("./LoadScene"));
+// After a redeploy an open tab may ask for an old 3D file that no longer exists: reload once to get the new one.
+const reloadOnce = (e: unknown): never => {
+  if (!sessionStorage.getItem("hl:reloaded")) { sessionStorage.setItem("hl:reloaded", "1"); location.reload(); }
+  throw e;
+};
+const RouteScene = lazy(() => import("./RouteScene").catch(reloadOnce));
+const LoadScene = lazy(() => import("./LoadScene").catch(reloadOnce));
 
 export function hasWebGL() {
   try {

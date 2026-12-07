@@ -36,7 +36,7 @@ export default function Landing() {
               </p>
               <div className="row wrap" style={{ marginTop: 24, gap: 10 }}>
                 <button className="btn lg" onClick={() => enter("sme")}>Book pallets now <ArrowRight size={18} /></button>
-                <button className="btn lg ghost" onClick={() => enter("admin")}>Open the control tower</button>
+                <button className="btn lg ghost" onClick={() => enter("admin")}>For operators: control tower</button>
               </div>
               <p className="tiny muted" style={{ marginTop: 12 }}>No sign-up needed. You're using a sample week with sample companies.</p>
             </div>

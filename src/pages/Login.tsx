@@ -51,7 +51,7 @@ export default function Login() {
               <span aria-hidden style={{ color: "var(--orange)", fontWeight: 800 }}>→</span>
             </button>
           ))}
-          <p className="tiny muted">Inside the demo, use the switch at the top to jump between the two views at any time.</p>
+          <p className="tiny muted">Inside the demo, use the switch at the top to jump between the three views at any time.</p>
         </div>
       </div>
     </div>

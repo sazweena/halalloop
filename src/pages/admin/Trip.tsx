@@ -72,7 +72,7 @@ function TripView({ d }: { d: Departure }) {
     { who: "Driver", title: "Pick up and scan every seal", done: ["in_transit", "arrived", "delivered"].includes(status) },
     { who: "Driver", title: "Lock the door and drive to the port", done: ["in_transit", "arrived", "delivered"].includes(status) },
     { who: "Driver", title: "Arrive at the port", done: ["arrived", "delivered"].includes(status) },
-    { who: "Port", title: "Check every seal is intact", done: status === "delivered" || (status === "arrived" && checked === seals.length) },
+    { who: "Port", title: seals.some((z) => z.status === "broken") ? "Check every seal (1+ broken: pallet held)" : "Check every seal is intact", done: (status === "delivered" || (status === "arrived" && checked === seals.length)) && !seals.some((z) => z.status === "broken") },
     { who: "Port", title: "Sign proof of delivery", done: status === "delivered" },
     { who: "HalalLoop", title: "Pay 85% to the lorry company", done: payout?.status === "released" },
   ];
@@ -87,7 +87,7 @@ function TripView({ d }: { d: Departure }) {
       <RouteView {...rv} height={420} hud={
         <>
           <div className="hud">
-            <Pill kind={status === "delivered" ? "ok" : rv.alert ? "bad" : "orange"}>{rv.alert ? "Exception raised" : status === "loading" ? `Picking up · stop ${rv.stopIndex + 1} of ${stops.length}` : status === "in_transit" ? "On the highway" : status === "arrived" ? "At Penang Port" : status === "delivered" ? "Delivered" : "Ready to start"}</Pill>
+            <Pill kind={status === "delivered" && !rv.alert ? "ok" : rv.alert ? "bad" : "orange"}>{rv.alert ? (status === "delivered" ? "Completed with exception" : "Exception raised") : status === "loading" ? `Picking up · stop ${rv.stopIndex + 1} of ${stops.length}` : status === "in_transit" ? "On the highway" : status === "arrived" ? "At Penang Port" : status === "delivered" ? "Delivered" : "Ready to start"}</Pill>
             <span className="pill plain">{loaded}/{seals.length} seals on board</span>
             {d.rejected.length > 0 && <span className="pill warn">{d.rejected.length} unknown pallet refused</span>}
           </div>
@@ -128,7 +128,7 @@ function TripView({ d }: { d: Departure }) {
               })}
               <div className="row wrap">
                 <button className="btn ghost sm" onClick={() => setScanning("pickup")}><Camera size={15} /> Use camera</button>
-                <button className="btn ghost sm" onClick={() => seals.filter((z) => z.status === "issued").forEach((z) => onPickup(z.id))}><CheckCheck size={15} /> Scan all remaining</button>
+                <button className="btn ghost sm" onClick={() => stops.forEach((sid) => seals.filter((z) => z.status === "issued" && s.bookings.find((b) => b.id === z.bookingId)?.smeId === sid).forEach((z) => onPickup(z.id)))}><CheckCheck size={15} /> Scan all remaining</button>
                 <button className="btn ghost sm" style={{ color: "var(--red)" }} onClick={() => onPickup("HL-9999")}>Try loading a pallet with no booking</button>
               </div>
               <button className="btn maroon block lg" disabled={loaded < seals.length} onClick={() => act((st) => op.lockAndGo(st, d.id, driver), "Door locked. The lorry is on its way to the port.")}><Lock size={18} /> Lock door and leave for the port</button>
@@ -163,9 +163,17 @@ function TripView({ d }: { d: Departure }) {
                 <button className="btn ghost sm" onClick={() => seals.filter((z) => z.status === "loaded").forEach((z) => onPort(z.id))}>Mark all remaining intact</button>
               </div>
               <h2 className="row" style={{ marginTop: 8 }}><PenLine size={18} /> Sign proof of delivery</h2>
+              <p className="tiny muted">Sign in the box below with your finger or mouse.</p>
               <SignaturePad onChange={setSig} />
               <button className="btn maroon block" disabled={checked < seals.length || !sig} onClick={() => act((st) => op.signDelivery(st, d.id, "Aisyah", sig), "Signed. Every SME's passport now shows delivery.")}>Sign as Aisyah (Penang Port)</button>
-              {checked < seals.length && <p className="tiny muted">Check all seals first.</p>}
+              {checked < seals.length ? <p className="tiny muted">Check all seals first.</p> : !sig && <p className="tiny muted">Sign above to enable this button.</p>}
+            </div>
+          )}
+          {rv.alert && ["arrived", "delivered"].includes(status) && (
+            <div className="card bad stack small">
+              <b>Open exception on this trip</b>
+              <span>{s.alerts.filter((x) => x.depId === d.id && x.open && x.level === "bad").map((x) => x.text).join(" ")}</span>
+              <button className="btn ghost sm" onClick={() => act((st) => st.alerts.forEach((x) => x.depId === d.id && x.level === "bad" && (x.open = false)), "Exception marked as handled. It stays in the trip record.")}>Mark as handled (exporter and buyer told)</button>
             </div>
           )}
           {status === "delivered" && payout && (
@@ -173,7 +181,7 @@ function TripView({ d }: { d: Departure }) {
               <h2 className="row"><Banknote size={18} /> Pay the lorry company</h2>
               {payout.status === "held" ? (
                 <>
-                  <p className="small">The port has signed. Release the lorry company's 85% from the money held by the payment partner.</p>
+                  <p className="small">The port has signed. Release the lorry company's payment from the money held by the payment partner: 85% of pallet charges{seals.some((z) => z.status === "broken") ? ", minus pallets held for a broken seal" : ", topped up to the RM1,500 floor if the run was small"}.</p>
                   <button className="btn green block" onClick={() => act((st) => op.releasePayout(st, d.id), "Payment released within 48 hours.")}>Release {rm(payout.amount)} to {h?.name}</button>
                 </>
               ) : (

@@ -326,7 +326,7 @@ function Documents() {
                 <QR value={sid} size={120} />
                 <div className="mono" style={{ fontWeight: 800 }}>{sid}</div>
                 <div className="tiny">{me.company} · {b.code}</div>
-                <div className="tiny">{{ issued: "Not loaded yet", loaded: "On the lorry", intact: "Intact at port ✓", broken: "Broken ✕" }[st]}</div>
+                <div className="tiny noprint">{{ issued: "Not loaded yet", loaded: "On the lorry", intact: "Intact at port ✓", broken: "Broken ✕" }[st]}</div>
               </div>
             );
           })}

@@ -226,7 +226,7 @@ export default function RouteScene({ stops, phase, stopIndex, alert, locked, com
     phase === "transit" ? stopT[n - 1] : 1;
   const progress = phase === "transit" ? 0.94 : phase === "arrived" ? 1 : target;
   return (
-    <Canvas shadows="percentage" dpr={[1, 2]} camera={{ position: compact ? [1.2, 10, 8] : [1.8, 8.2, 7.6], fov: compact ? 42 : 42 }} gl={{ antialias: true }}>
+    <Canvas shadows="percentage" dpr={[1, 2]} camera={{ position: typeof window !== "undefined" && window.innerWidth < 640 ? [0.6, 17, 12] : compact ? [1.2, 10, 8] : [1.8, 8.2, 7.6], fov: typeof window !== "undefined" && window.innerWidth < 640 ? 50 : 42 }} gl={{ antialias: true }}>
       <color attach="background" args={["#e9f1f7"]} />
       <fog attach="fog" args={["#e9f1f7", 18, 34]} />
       <ambientLight intensity={0.75} />

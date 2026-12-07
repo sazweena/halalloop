@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Camera, CheckCircle2, ShieldCheck, ShieldX, Sparkles } from "lucide-react";
 import { EVENT_LUCIDE, Pill, Scanner, Timeline } from "../components/ui";
 import { useData } from "../data/store";
@@ -14,6 +14,7 @@ import { VERIFIED_KEY } from "../data/passport";
 export default function Verify() {
   const { code } = useParams();
   const nav = useNavigate();
+  const demo = !!(useLocation().state as { demo?: boolean } | null)?.demo;
   const [wire, setWire] = useState<Wire | null>(null);
   const [err, setErr] = useState("");
   const [tamper, setTamper] = useState(false);
@@ -60,7 +61,8 @@ export default function Verify() {
       copy = same && v.intact ? "match" : "differs";
     }
   }
-  const ok = !!v && v.intact && copy !== "differs";
+  const ok = !!v && v.intact && copy === "match";
+  const unsure = !!v && v.intact && copy === "unknown";
   useEffect(() => { if (tamper) window.scrollTo({ top: 0, behavior: "smooth" }); }, [tamper]);
 
   return (
@@ -75,7 +77,7 @@ export default function Verify() {
           <span className="eyebrow">For buyers</span>
           <h1>Check a halal shipment</h1>
           <p className="muted">Scan the QR on the shipment papers. You'll see every check from the factory to the port, and whether anyone changed the record afterwards.</p>
-          {sample && <button className="btn lg" onClick={() => nav(`/verify/${sample}`)}><Sparkles size={18} /> Open a sample shipment</button>}
+          {sample && <button className="btn lg" onClick={() => nav(`/verify/${sample}`, { state: { demo: true } })}><Sparkles size={18} /> Open a sample shipment</button>}
           <button className="btn ghost" onClick={() => setScan(true)}><Camera size={17} /> Scan a QR with your camera</button>
           <form className="row" onSubmit={(e) => { e.preventDefault(); openLink(paste); }}>
             <input className="input" placeholder="…or paste the link from the QR" aria-label="Passport link" value={paste} onChange={(e) => setPaste(e.target.value)} />
@@ -91,21 +93,23 @@ export default function Verify() {
 
       {v && (
         <>
-          <div className={`card ${ok ? "ok" : "bad"} stack`}>
+          <div className={`card ${ok ? "ok" : unsure ? "warn" : "bad"} stack`}>
             <div className="row between">
-              <h1 style={{ fontSize: 22 }} className="row">{ok ? <ShieldCheck size={26} /> : <ShieldX size={26} />}{ok ? "Record intact" : "Record has been changed"}</h1>
-              <Pill kind={ok ? "ok" : "bad"}>{v.events.length} steps</Pill>
+              <h1 style={{ fontSize: 22 }} className="row">{ok ? <ShieldCheck size={26} /> : <ShieldX size={26} />}{ok ? "Record intact" : unsure ? "Can't confirm with HalalLoop" : "Record has been changed"}</h1>
+              <Pill kind={ok ? "ok" : unsure ? "warn" : "bad"}>{v.events.length} steps</Pill>
             </div>
             <p className="small">
               {!v.intact
                 ? "A step no longer matches its fingerprint, so the links after it break too. Someone changed this record after it was written; don't rely on it."
                 : copy === "differs"
                   ? `This link does not match HalalLoop's copy of ${v.id}. It may have been rebuilt or altered; ask the exporter for a fresh QR.`
-                  : `Every step matches its fingerprint and links to the step before it${copy === "match" ? `, and the record matches HalalLoop's copy of ${v.id}` : ""}. Nothing has been edited since it was recorded.`}
+                  : unsure
+                    ? `The steps link together, but HalalLoop has no record called ${v.id}, so this link can't be trusted yet. Ask the exporter for the QR from their HalalLoop account.`
+                    : `Every step matches its fingerprint and links to the step before it, and the record matches HalalLoop's copy of ${v.id}. Nothing has been edited since it was recorded.`}
             </p>
             <div className="row wrap tiny" style={{ gap: 6 }}>
               <span className={`pill ${v.intact ? "ok" : "bad"}`}>{v.intact ? "Chain of fingerprints: OK" : "Chain of fingerprints: broken"}</span>
-              <span className={`pill ${copy === "match" ? "ok" : copy === "differs" ? "bad" : "plain"}`}>{copy === "match" ? "Matches HalalLoop's copy" : copy === "differs" ? "Differs from HalalLoop's copy" : "HalalLoop copy: not in this sample"}</span>
+              <span className={`pill ${copy === "match" ? "ok" : copy === "differs" ? "bad" : "warn"}`}>{copy === "match" ? "Matches HalalLoop's copy" : copy === "differs" ? "Differs from HalalLoop's copy" : "No HalalLoop record with this ID"}</span>
             </div>
             <div className="chain" aria-label="Chain of recorded steps">
               {v.events.map((e, i) => {
@@ -126,7 +130,7 @@ export default function Verify() {
             </div>
           </div>
           <div className="card soft small stack" style={{ gap: 6 }}>
-            <div><b>What this proves:</b> no step was changed after it was recorded, and the link matches HalalLoop's record.</div>
+            <div><b>What a green result proves:</b> no step was changed after it was recorded, and the link matches HalalLoop's record.</div>
             <div><b>What it doesn't prove:</b> that the product is halal (JAKIM certifies that, so check the certificate number on MYeHALAL), or that every entry was true when it was made.</div>
           </div>
           <div className="card stack">
@@ -151,13 +155,13 @@ export default function Verify() {
             <Timeline events={v.events} />
             <div className="tiny muted mono" style={{ wordBreak: "break-all" }}>Fingerprint of the last step (it seals every step before it): {v.root}</div>
           </div>
-          <div className="card soft stack">
+          {demo && <div className="card soft stack">
             <b>What if someone edits a past step?</b>
             <p className="small">Try it: this rewrites step 4 after the fact, the way a dishonest edit would. The page jumps to the top so you can watch the chain turn red from step 4 on.</p>
             <button className={`btn ${tamper ? "green" : "red"}`} onClick={() => setTamper(!tamper)}>
               {tamper ? "Undo the edit" : "Edit step 4"}
             </button>
-          </div>
+          </div>}
           <p className="tiny muted">
             Each step is recorded in a write-once, fingerprinted log. Halal certificates are issued by JAKIM, not HalalLoop.
           </p>

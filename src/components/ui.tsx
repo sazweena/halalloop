@@ -90,7 +90,7 @@ export function Timeline({ events, badIndex = -1 }: { events: (LedgerEvent & { o
               <div className="small">{e.d}</div>
               <div className="tiny muted">
                 {fmtTime(e.ts)} · {e.by} · <span className="mono" title="Fingerprint of this step">#{e.hash.slice(0, 8)}</span>
-                {e.ok === false && <span style={{ color: "var(--red)", fontWeight: 700 }}> · hash does not match</span>}
+                {e.ok === false && <span style={{ color: "var(--red)", fontWeight: 700 }}>{i === 0 || events[i - 1].ok !== false ? " · edited after recording" : " · link broken by the earlier edit"}</span>}
               </div>
             </div>
           </div>
