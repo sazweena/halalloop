@@ -1,9 +1,14 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Pill, Scanner, Timeline } from "../components/ui";
+import { ArrowLeft, Camera, CheckCircle2, ShieldCheck, ShieldX, Sparkles } from "lucide-react";
+import { EVENT_LUCIDE, Pill, Scanner, Timeline } from "../components/ui";
+import { useData } from "../data/store";
+import { passportOf } from "../data/passport";
+import { encodePassport } from "../lib/passportLink";
+import { EVENT_LABEL } from "../lib/ledger";
 import { fmtDate } from "../data/ops";
 import { decodePassport, verifyWire, type VerifiedPassport, type Wire } from "../lib/passportLink";
-import { VERIFIED_KEY } from "../data/story";
+import { VERIFIED_KEY } from "../data/passport";
 
 /** Public page anyone opens from a Halal Passport QR. No login needed. */
 export default function Verify() {
@@ -14,6 +19,13 @@ export default function Verify() {
   const [tamper, setTamper] = useState(false);
   const [scan, setScan] = useState(false);
   const [paste, setPaste] = useState("");
+  const s = useData();
+  const [sample, setSample] = useState("");
+  useEffect(() => {
+    const b = s.bookings.find((x) => x.status === "delivered");
+    if (b) encodePassport(passportOf(s, b)).then(setSample);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     setWire(null);
@@ -42,18 +54,20 @@ export default function Verify() {
 
   return (
     <div style={{ maxWidth: 640, margin: "0 auto", padding: "20px 16px 60px" }} className="stack lg">
-      <Link to="/" className="row" style={{ textDecoration: "none", color: "var(--ink)" }}>
-        <img src="./logo.png" alt="" width={36} height={36} />
-        <b>HalalLoop · Halal Passport check</b>
-      </Link>
+      <div className="row between">
+        <Link to="/" className="brand"><img src="./logo.png" alt="" /><span>HalalLoop</span></Link>
+        <Link to="/" className="crumb"><ArrowLeft size={14} /> Home</Link>
+      </div>
 
       {!code && (
         <div className="card stack">
-          <h1>Verify a Halal Passport</h1>
-          <p className="muted">Scan the QR code on the shipment documents, or paste the passport link.</p>
-          <button className="btn" onClick={() => setScan(true)}>📷 Scan passport QR</button>
+          <span className="eyebrow">For buyers</span>
+          <h1>Check a halal shipment</h1>
+          <p className="muted">Scan the QR on the shipment papers (the Halal Passport). You'll see every check from the factory to the port, and whether anyone changed the record afterwards.</p>
+          {sample && <button className="btn lg" onClick={() => nav(`/verify/${sample}`)}><Sparkles size={18} /> Open a sample shipment</button>}
+          <button className="btn ghost" onClick={() => setScan(true)}><Camera size={17} /> Scan a QR with your camera</button>
           <form className="row" onSubmit={(e) => { e.preventDefault(); openLink(paste); }}>
-            <input className="input" placeholder="Paste passport link" value={paste} onChange={(e) => setPaste(e.target.value)} />
+            <input className="input" placeholder="…or paste the link from the QR" aria-label="Passport link" value={paste} onChange={(e) => setPaste(e.target.value)} />
             <button className="btn ghost">Open</button>
           </form>
           {err && <div className="card bad small">{err}</div>}
@@ -61,21 +75,37 @@ export default function Verify() {
       )}
       {scan && <Scanner title="Scan a Halal Passport QR" onClose={() => setScan(false)} onCode={openLink} />}
 
-      {code && !v && !err && <div className="card">Checking the passport…</div>}
+      {code && !v && !err && <div className="card stack"><div className="skeleton" style={{ height: 22, width: "40%" }} /><div className="skeleton" style={{ height: 14 }} /><div className="skeleton" style={{ height: 14, width: "70%" }} /></div>}
       {code && err && <div className="card bad">{err}</div>}
 
       {v && (
         <>
           <div className={`card ${v.intact ? "ok" : "bad"} stack`}>
             <div className="row between">
-              <h1 style={{ fontSize: 22 }}>{v.intact ? "✓ Record intact" : "✕ Record has been changed"}</h1>
+              <h1 style={{ fontSize: 22 }} className="row">{v.intact ? <ShieldCheck size={26} /> : <ShieldX size={26} />}{v.intact ? "Record intact" : "Record has been changed"}</h1>
               <Pill kind={v.intact ? "ok" : "bad"}>{v.events.length} steps</Pill>
             </div>
             <p className="small">
               {v.intact
-                ? "Every step below matches its fingerprint (hash), and each step is linked to the one before it. Nothing has been edited since it was recorded."
-                : "At least one step no longer matches its fingerprint. Someone changed this record after it was written, so it cannot be trusted."}
+                ? "Every step matches its fingerprint and links to the step before it. Nothing has been edited since it was recorded."
+                : "A step no longer matches its fingerprint, so every step after it breaks too. Someone changed this record after it was written; don't rely on it."}
             </p>
+            <div className="chain" aria-label="Chain of recorded steps">
+              {v.events.map((e, i) => {
+                const Ic = EVENT_LUCIDE[e.t] ?? CheckCircle2;
+                const bad = e.ok === false;
+                return (
+                  <div key={i} style={{ display: "contents" }}>
+                    {i > 0 && <div className={`link ${bad ? "bad" : ""}`} />}
+                    <div className={`blk ${bad ? "bad" : ""}`} title={e.d}>
+                      <Ic size={14} />
+                      <b>{EVENT_LABEL[e.t]}</b>
+                      <span className="mono" style={{ opacity: 0.7 }}>#{e.hash.slice(0, 6)}</span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
           <div className="card stack">
             <div className="row between wrap">
@@ -100,14 +130,14 @@ export default function Verify() {
             <div className="tiny muted mono" style={{ wordBreak: "break-all" }}>Final fingerprint: {v.root}</div>
           </div>
           <div className="card soft stack">
-            <b>Test it: what if someone edits a past step?</b>
-            <p className="small">Switch this on to change step 4's text, the way a dishonest edit would. The check fails straight away.</p>
+            <b>What if someone edits a past step?</b>
+            <p className="small">Try it: this changes step 4's wording, the way a dishonest edit would. Watch the chain above turn red from that step on.</p>
             <button className={`btn ${tamper ? "green" : "red"}`} onClick={() => setTamper(!tamper)}>
-              {tamper ? "Undo the edit" : "Simulate an edit to step 4"}
+              {tamper ? "Undo the edit" : "Edit step 4"}
             </button>
           </div>
           <p className="tiny muted">
-            HalalLoop records each step in a tamper-evident halal ledger (blockchain-style hash chain). Halal certificates are issued by JAKIM, not HalalLoop.
+            Each step is recorded in a write-once, fingerprinted log. Halal certificates are issued by JAKIM, not HalalLoop.
           </p>
         </>
       )}

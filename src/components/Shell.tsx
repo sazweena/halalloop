@@ -1,123 +1,95 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { NavLink, useLocation, useNavigate } from "react-router-dom";
-import { logout, resetDemo, useData, useUser } from "../data/store";
-import { story, VERIFIED_KEY } from "../data/story";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Link, NavLink, useNavigate } from "react-router-dom";
+import type { LucideIcon } from "lucide-react";
+import { Factory, LayoutDashboard, LogOut, RotateCcw, ScanLine, ShieldCheck } from "lucide-react";
+import { logout, resetDemo, useUser } from "../data/store";
+import { VERIFIED_KEY } from "../data/passport";
 
 export interface NavItem {
   to: string;
-  icon: string;
+  icon: LucideIcon;
   label: string;
+  short?: string;
   badge?: number;
   end?: boolean;
 }
 
-const VIEWS = {
-  sme: { name: "SME Portal", sub: "What HalalLoop does for the exporter", color: "var(--maroon)", home: "/sme" },
-  admin: { name: "Operations", sub: "How the network really runs", color: "var(--navy)", home: "/ops" },
-} as const;
+type View = "sme" | "admin";
+const HOME: Record<View, string> = { sme: "/sme", admin: "/ops" };
 
-/** Shared layout for both views: demo bar, sidebar, page area and the guide. */
-export function Shell({ view, nav, children }: { view: "sme" | "admin"; nav: NavItem[]; children: ReactNode }) {
+/** App frame for both views: top bar with the role switch, sidebar (desktop) and tab bar (mobile). */
+export function Shell({ view, nav, sect, children }: { view: View; nav: NavItem[]; sect?: string; children: ReactNode }) {
   const user = useUser();
   const go = useNavigate();
-  const [guide, setGuide] = useState(() => localStorage.getItem("halalloop:guide") !== "closed");
-  const v = VIEWS[view];
-
-  const toggleGuide = (open: boolean) => {
-    setGuide(open);
-    try { localStorage.setItem("halalloop:guide", open ? "open" : "closed"); } catch { /* ignore */ }
-  };
-  // Go through #/demo so the sign-in happens before the new page's guard runs.
-  const switchTo = (target: "sme" | "admin", path?: string) =>
-    go(`/demo/${target === "admin" ? "ops" : "sme"}?to=${encodeURIComponent(path ?? VIEWS[target].home)}`);
+  const [open, setOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => { if (!menuRef.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [open]);
+  // Switching goes through #/demo so the sign-in happens before the next page's guard runs.
+  const switchTo = (v: View) => go(`/demo/${v === "admin" ? "ops" : "sme"}`);
+  const initials = (user?.name ?? "?").split(" ").map((w) => w[0]).slice(-2).join("").toUpperCase();
 
   return (
     <div>
-      <div className="demobar">
-        <span className="pill" style={{ background: "#ffcf4a", color: "#3a2600" }}>DEMO</span>
-        <div className="seg" role="tablist" aria-label="Switch view">
-          <button role="tab" aria-selected={view === "sme"} className={view === "sme" ? "on" : ""} onClick={() => switchTo("sme")}>🏭 SME Portal</button>
-          <button role="tab" aria-selected={view === "admin"} className={view === "admin" ? "on" : ""} onClick={() => switchTo("admin")}>📊 Operations</button>
+      <header className="appbar">
+        <Link to="/" className="brand" aria-label="HalalLoop home"><img src="./logo.png" alt="" /><span>HalalLoop</span></Link>
+        <div className="roleswitch" role="tablist" aria-label="Choose who you are">
+          <button role="tab" aria-selected={view === "sme"} className={view === "sme" ? "on" : ""} onClick={() => switchTo("sme")}><Factory size={15} /><span className="lbl">Exporter</span></button>
+          <button role="tab" aria-selected={view === "admin"} className={view === "admin" ? "on" : ""} onClick={() => switchTo("admin")}><LayoutDashboard size={15} /><span className="lbl">Operations</span></button>
+          <button role="tab" aria-selected={false} onClick={() => go("/verify")}><ScanLine size={15} /><span className="lbl">Buyer check</span></button>
         </div>
-        <div className="row" style={{ marginLeft: "auto", gap: 6 }}>
-          <button className="dbtn" onClick={() => toggleGuide(!guide)}>🧭 {guide ? "Hide guide" : "Guide"}</button>
-          <button className="dbtn hide-sm" onClick={() => { if (confirm("Start the demo again from the beginning?")) { resetDemo(); try { localStorage.removeItem(VERIFIED_KEY); } catch { /* ignore */ } go(v.home); } }}>↺ Reset</button>
-          <button className="dbtn hide-sm" onClick={() => { logout(); go("/"); }}>Exit</button>
-        </div>
-      </div>
-      <div className="admin">
-        <nav className="side" style={{ background: v.color }}>
-          <div className="brand" style={{ padding: "4px 8px 14px" }}>
-            <div className="row">
-              <img src="./logo.png" alt="" width={36} height={36} style={{ background: "#fff", borderRadius: 9, padding: 2 }} />
-              <div><b>{v.name}</b><div className="tiny" style={{ opacity: 0.8 }}>{v.sub}</div></div>
+        <div className="right" ref={menuRef} style={{ position: "relative" }}>
+          <button className="avatar" style={{ border: "none", cursor: "pointer" }} aria-label="Account menu" aria-expanded={open} onClick={() => setOpen(!open)}>{initials}</button>
+          {open && (
+            <div className="menu" role="menu">
+              <div className="who"><b>{user?.name}</b><div className="tiny muted">{view === "sme" ? "Exporter account (sample data)" : "HalalLoop operations (sample data)"}</div></div>
+              <button role="menuitem" onClick={() => { if (confirm("Start again with the sample week?")) { resetDemo(); try { localStorage.removeItem(VERIFIED_KEY); } catch { /* ignore */ } setOpen(false); go(HOME[view]); } }}><RotateCcw size={16} /> Restart sample week</button>
+              <button role="menuitem" onClick={() => { logout(); go("/"); }}><LogOut size={16} /> Exit to home</button>
             </div>
-            {user && <div className="tiny" style={{ marginTop: 10, opacity: 0.85 }}>Signed in as <b>{user.name}</b></div>}
-          </div>
+          )}
+        </div>
+      </header>
+      <div className="admin">
+        <nav className="side" aria-label="Main">
+          {sect && <div className="sect">{sect}</div>}
           {nav.map((n) => (
             <NavLink key={n.to} to={n.to} end={n.end}>
-              <span aria-hidden>{n.icon}</span>{n.label}{!!n.badge && <span className="badge">{n.badge}</span>}
+              <n.icon size={18} />{n.label}{!!n.badge && <span className="badge">{n.badge}</span>}
             </NavLink>
           ))}
+          <div className="foot">
+            <div className="row" style={{ gap: 6, color: "var(--green)", fontWeight: 600 }}><ShieldCheck size={15} /> Halal-only lorries</div>
+            <div style={{ marginTop: 4 }}>JAKIM certifies the product. We protect it on the road.</div>
+          </div>
         </nav>
         <main className="main">{children}</main>
       </div>
-      {guide && <Guide onClose={() => toggleGuide(false)} onGo={switchTo} />}
-    </div>
-  );
-}
-
-export function PageHead({ title, note, action }: { title: string; note: string; action?: ReactNode }) {
-  return (
-    <div className="row between wrap" style={{ marginBottom: 4 }}>
-      <div>
-        <h1>{title}</h1>
-        <p className="muted small" style={{ marginTop: 4 }}>{note}</p>
-      </div>
-      {action}
-    </div>
-  );
-}
-
-function Guide({ onClose, onGo }: { onClose: () => void; onGo: (v: "sme" | "admin", path: string) => void }) {
-  const s = useData();
-  const loc = useLocation();
-  const [verified, setVerified] = useState(() => localStorage.getItem(VERIFIED_KEY));
-  useEffect(() => {
-    const read = () => setVerified(localStorage.getItem(VERIFIED_KEY));
-    window.addEventListener("storage", read);
-    window.addEventListener("focus", read);
-    return () => { window.removeEventListener("storage", read); window.removeEventListener("focus", read); };
-  }, []);
-  useEffect(() => setVerified(localStorage.getItem(VERIFIED_KEY)), [loc.pathname]);
-  const [all, setAll] = useState(false);
-  const steps = story(s, verified);
-  const next = steps.find((x) => !x.done);
-  const doneCount = steps.filter((x) => x.done).length;
-  const shown = all ? steps : next ? [next] : [];
-  return (
-    <aside className="guide" aria-label="Demo guide">
-      <div className="row between">
-        <b>🧭 Demo guide · {doneCount}/6</b>
-        <span className="row" style={{ gap: 10 }}>
-          <button className="linkbtn small" onClick={() => setAll(!all)}>{all ? "Less" : "All steps"}</button>
-          <button className="linkbtn small" onClick={onClose}>Hide</button>
-        </span>
-      </div>
-      <div className="fill" style={{ height: 6 }}><i style={{ width: `${(doneCount / 6) * 100}%`, background: "var(--green)" }} /></div>
-      <ol className="guide-list">
-        {shown.map((x) => (
-          <li key={x.n} className={x.done ? "done" : x === next ? "now" : ""}>
-            <span className="gnum">{x.done ? "✓" : x.n}</span>
-            <span className="grow">
-              <b>{x.title}</b>
-              <span className="tiny muted" style={{ display: "block" }}>{x.who}</span>
-            </span>
-            {x === next && <button className="btn sm" onClick={() => onGo(x.view, x.to)}>Go</button>}
-          </li>
+      <nav className="tabbar" aria-label="Main">
+        {nav.slice(0, 5).map((n) => (
+          <NavLink key={n.to} to={n.to} end={n.end}>
+            <n.icon size={21} />{n.short ?? n.label}{!!n.badge && <span className="badge">{n.badge}</span>}
+          </NavLink>
         ))}
-      </ol>
-      {!next && <div className="card ok small">All 6 steps done! Use ↺ Reset at the top to run it again.</div>}
-    </aside>
+      </nav>
+    </div>
+  );
+}
+
+export function PageHead({ title, note, action, crumb }: { title: string; note?: string; action?: ReactNode; crumb?: ReactNode }) {
+  return (
+    <div className="stack" style={{ gap: 6 }}>
+      {crumb}
+      <div className="pagehead">
+        <div>
+          <h1>{title}</h1>
+          {note && <p className="muted">{note}</p>}
+        </div>
+        {action}
+      </div>
+    </div>
   );
 }

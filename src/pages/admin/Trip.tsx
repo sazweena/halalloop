@@ -1,7 +1,10 @@
 import { useCallback, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { PageHead } from "../../components/Shell";
+import { Anchor, Banknote, Camera, CheckCheck, Lock, PenLine, ScanLine, Sparkles, Truck } from "lucide-react";
 import { Empty, Pill, Scanner, SignaturePad, Timeline, samplePhoto, useAct, useToast } from "../../components/ui";
+import { RouteView } from "../../components/three/Stage3D";
+import { routeFor } from "../../data/views";
 import * as op from "../../data/ops";
 import { run, useData } from "../../data/store";
 import type { Departure, State } from "../../data/types";
@@ -21,7 +24,7 @@ export function Trip() {
     return (
       <div className="stack lg">
         <PageHead title="Live trip" note="Follow one lorry from the clean-lorry check to the port signature and payout." />
-        <Empty>No trip running right now. <Link to="/ops/lorries">Assign a lorry on the load board</Link> to start one.</Empty>
+        <Empty icon={Truck}>No trip running right now. <Link to="/ops/lorries">Open a lorry, close its bookings and assign a certified lorry</Link> to start one.</Empty>
       </div>
     );
   return <TripView d={d} />;
@@ -65,39 +68,30 @@ function TripView({ d }: { d: Departure }) {
 
   const status = d.status;
   const steps = [
-    { who: "🚛 Driver", title: "Clean-lorry check", done: !["open", "closed", "assigned"].includes(status) },
-    { who: "🚛 Driver", title: "Pick up & scan every seal", done: ["in_transit", "arrived", "delivered"].includes(status) },
-    { who: "🚛 Driver", title: "Lock door & drive to port", done: ["in_transit", "arrived", "delivered"].includes(status) },
-    { who: "🚛 Driver", title: "Arrive at the port", done: ["arrived", "delivered"].includes(status) },
-    { who: "⚓ Port", title: "Check every seal is intact", done: status === "delivered" || (status === "arrived" && checked === seals.length) },
-    { who: "⚓ Port", title: "Sign proof of delivery", done: status === "delivered" },
-    { who: "💸 HalalLoop", title: "Release 85% to the lorry company", done: payout?.status === "released" },
+    { who: "Driver", title: "Clean-lorry check", done: !["open", "closed", "assigned"].includes(status) },
+    { who: "Driver", title: "Pick up and scan every seal", done: ["in_transit", "arrived", "delivered"].includes(status) },
+    { who: "Driver", title: "Lock the door and drive to the port", done: ["in_transit", "arrived", "delivered"].includes(status) },
+    { who: "Driver", title: "Arrive at the port", done: ["arrived", "delivered"].includes(status) },
+    { who: "Port", title: "Check every seal is intact", done: status === "delivered" || (status === "arrived" && checked === seals.length) },
+    { who: "Port", title: "Sign proof of delivery", done: status === "delivered" },
+    { who: "HalalLoop", title: "Pay 85% to the lorry company", done: payout?.status === "released" },
   ];
   const now = steps.findIndex((x) => !x.done);
   const stops = d.stops.length ? d.stops : [...new Set(op.bookingsOf(s, d.id).map((b) => b.smeId))];
-  const pos = status === "loading" ? d.stopIndex : status === "in_transit" ? stops.length - 1 : status === "arrived" || status === "delivered" ? stops.length : -1;
-  const lineOn = (i: number) => i < pos || (status === "in_transit" && i === stops.length - 1);
+  const rv = routeFor(s, d);
 
   return (
     <div className="stack lg">
-      <PageHead title={`Live trip · ${d.code}`} note={`${d.route} · ${op.fmtDate(d.date)} · ${h ? `${h.plate} (${h.name})` : "no lorry yet"} · ${seals.length} pallets`}
-        action={<a className="btn ghost sm" href="#/demo/driver" target="_blank" rel="noreferrer">📱 Driver's phone view ↗</a>} />
+      <PageHead title={`Live trip · ${d.code}`} note={`${d.route} · ${op.fmtDate(d.date)} · ${h ? `${h.plate} (${h.name})` : "no lorry yet"} · ${seals.length} pallets`} />
 
-      {/* route strip */}
-      <div className="card">
-        <div className="row" style={{ alignItems: "flex-start", gap: 0 }}>
-          {[...stops.map((x) => op.sme(s, x).company), "Penang Port"].map((name, i, arr) => (
-            <div key={name} className="grow" style={{ textAlign: "center", position: "relative" }}>
-              {i < arr.length - 1 && <div style={{ position: "absolute", top: 17, left: "50%", width: "100%", height: 4, background: lineOn(i) ? "var(--orange)" : "#e5e5e5" }} />}
-              <div style={{ position: "relative", width: 38, height: 38, margin: "0 auto", borderRadius: "50%", display: "grid", placeItems: "center", fontSize: 18, background: i === pos ? "var(--orange)" : i < pos ? "var(--green-bg)" : "#f0f0f0" }}>
-                {i === pos ? "🚛" : i === arr.length - 1 ? "⚓" : "🏭"}
-              </div>
-              <div className="tiny" style={{ marginTop: 6, fontWeight: 600 }}>{name}</div>
-            </div>
-          ))}
-        </div>
-        {status === "in_transit" && <p className="tiny muted" style={{ textAlign: "center", marginTop: 8 }}>🔒 On the highway · door locked · GPS on</p>}
-      </div>
+      <RouteView {...rv} height={420} hud={
+        <>
+          <div className="hud">
+            <Pill kind={status === "delivered" ? "ok" : rv.alert ? "bad" : "orange"}>{rv.alert ? "Exception raised" : status === "loading" ? `Picking up · stop ${rv.stopIndex + 1} of ${stops.length}` : status === "in_transit" ? "On the highway" : status === "arrived" ? "At Penang Port" : status === "delivered" ? "Delivered" : "Ready to start"}</Pill>
+            <span className="pill plain">{loaded}/{seals.length} seals on board</span>
+          </div>
+          <div className="hud-b"><span className="legend" style={{ background: "rgba(255,255,255,.9)", padding: "4px 8px", borderRadius: 8 }}><span><i style={{ background: "#f2541b" }} />Route driven</span><span><i style={{ background: "#12805c", opacity: .5 }} />Allowed corridor</span><span><i style={{ background: "#7a0e0e" }} />Factory</span></span></div>
+        </>} />
 
       <div className="grid2" style={{ alignItems: "start" }}>
         <div className="stack">
@@ -107,20 +101,20 @@ function TripView({ d }: { d: Departure }) {
           {/* the action for the current step */}
           {status === "assigned" && (
             <div className="card stack">
-              <h2>🚛 Step 1 · Clean-lorry check</h2>
+              <h2 className="row"><Sparkles size={18} /> Clean-lorry check</h2>
               <p className="small">Before the first pickup, {driver} photographs the empty lorry and confirms there are no non-halal goods on board.</p>
-              <button className="btn block" onClick={() => act((st) => op.cleanCheck(st, d.id, samplePhoto(), driver), "Clean-lorry check recorded.")}>Record clean-lorry check</button>
+              <button className="btn block lg" onClick={() => act((st) => op.cleanCheck(st, d.id, samplePhoto(), driver), "Clean lorry recorded. Head to the first factory.")}><Camera size={18} /> Take clean-lorry photo</button>
             </div>
           )}
           {status === "loading" && (
             <div className="card stack">
-              <div className="row between"><h2>🚛 Step 2 · Scan seals at each factory</h2><b>{loaded}/{seals.length}</b></div>
-              <p className="small">Tap a seal to scan it (or use the camera). Only seals on today's bookings are accepted.</p>
+              <div className="row between"><h2 className="row"><ScanLine size={18} /> Scan seals at each factory</h2><b className="num">{loaded}/{seals.length}</b></div>
+              <p className="small muted">Tap a seal to scan it, or use the camera. Only seals on today's bookings are accepted.</p>
               {stops.map((smeId, i) => {
                 const mine = seals.filter((z) => s.bookings.find((b) => b.id === z.bookingId)!.smeId === smeId);
                 return (
                   <div key={smeId} className="stack" style={{ gap: 6 }}>
-                    <b className="small">Stop {i + 1} · {op.sme(s, smeId).company}</b>
+                    <b className="small">Stop {i + 1} · {op.sme(s, smeId).company}{i === rv.stopIndex && !rv.stops[i]?.done ? " (lorry is here)" : ""}</b>
                     <div className="row wrap" style={{ gap: 6 }}>
                       {mine.map((z) => (
                         <button key={z.id} className={`pill ${z.status === "issued" ? "" : "ok"}`} style={{ border: "none", cursor: "pointer", fontSize: 13, padding: "6px 10px" }} onClick={() => z.status === "issued" && onPickup(z.id)}>
@@ -132,23 +126,24 @@ function TripView({ d }: { d: Departure }) {
                 );
               })}
               <div className="row wrap">
-                <button className="btn ghost sm" onClick={() => setScanning("pickup")}>📷 Scan with camera</button>
-                <button className="btn red sm" onClick={() => onPickup("HL-9999")}>Test: unknown pallet HL-9999</button>
-                <button className="btn ghost sm" onClick={() => seals.filter((z) => z.status === "issued").forEach((z) => onPickup(z.id))}>Scan all remaining</button>
+                <button className="btn ghost sm" onClick={() => setScanning("pickup")}><Camera size={15} /> Use camera</button>
+                <button className="btn ghost sm" onClick={() => seals.filter((z) => z.status === "issued").forEach((z) => onPickup(z.id))}><CheckCheck size={15} /> Scan all remaining</button>
+                <button className="btn ghost sm" style={{ color: "var(--red)" }} onClick={() => onPickup("HL-9999")}>Try loading a pallet with no booking</button>
               </div>
-              <button className="btn maroon block" disabled={loaded < seals.length} onClick={() => act((st) => op.lockAndGo(st, d.id, driver), "Door locked. On the way to the port.")}>🔒 Step 3 · Lock door & drive to port</button>
+              <button className="btn maroon block lg" disabled={loaded < seals.length} onClick={() => act((st) => op.lockAndGo(st, d.id, driver), "Door locked. The lorry is on its way to the port.")}><Lock size={18} /> Lock door and leave for the port</button>
+              {loaded < seals.length && <p className="tiny muted" style={{ textAlign: "center" }}>Scan the {seals.length - loaded} remaining seal(s) to unlock this.</p>}
             </div>
           )}
           {status === "in_transit" && (
             <div className="card stack">
-              <h2>🚛 Step 4 · Arrive at the port</h2>
+              <h2 className="row"><Truck size={18} /> On the highway</h2>
               <p className="small">The door stays locked between stops. An unplanned stop or door opening would raise an alert in the control tower.</p>
-              <button className="btn block" onClick={() => act((st) => op.arrive(st, d.id, driver), "Arrived at Penang Port.")}>⚓ Mark arrived at the port</button>
+              <button className="btn block lg" onClick={() => act((st) => op.arrive(st, d.id, driver), "Arrived at Penang Port. The port checks the seals next.")}><Anchor size={18} /> Lorry arrived at the port</button>
             </div>
           )}
           {status === "arrived" && (
             <div className="card stack">
-              <div className="row between"><h2>⚓ Step 5 · Port checks seals</h2><b>{checked}/{seals.length}</b></div>
+              <div className="row between"><h2 className="row"><Anchor size={18} /> Port checks each seal</h2><b className="num">{checked}/{seals.length}</b></div>
               <div className="stack" style={{ gap: 4 }}>
                 {seals.map((z) => (
                   <div key={z.id} className="row between small" style={{ borderBottom: "1px solid var(--line)", paddingBottom: 4 }}>
@@ -158,30 +153,30 @@ function TripView({ d }: { d: Departure }) {
                         <button className="btn green sm" onClick={() => onPort(z.id)}>Intact</button>
                         <button className="btn ghost sm" onClick={() => act((st) => op.portCheck(st, d.id, z.id, false, PORT_PERSON).msg)}>Broken</button>
                       </span>
-                    ) : <Pill kind={z.status === "intact" ? "ok" : "bad"}>{z.status === "intact" ? "Intact ✓" : "Broken ✕"}</Pill>}
+                    ) : <Pill kind={z.status === "intact" ? "ok" : "bad"}>{z.status === "intact" ? "Intact" : "Broken"}</Pill>}
                   </div>
                 ))}
               </div>
               <div className="row wrap">
-                <button className="btn ghost sm" onClick={() => setScanning("port")}>📷 Scan with camera</button>
+                <button className="btn ghost sm" onClick={() => setScanning("port")}><Camera size={15} /> Use camera</button>
                 <button className="btn ghost sm" onClick={() => seals.filter((z) => z.status === "loaded").forEach((z) => onPort(z.id))}>Mark all remaining intact</button>
               </div>
-              <h2 style={{ marginTop: 8 }}>⚓ Step 6 · Sign proof of delivery</h2>
+              <h2 className="row" style={{ marginTop: 8 }}><PenLine size={18} /> Sign proof of delivery</h2>
               <SignaturePad onChange={setSig} />
-              <button className="btn maroon block" disabled={checked < seals.length || !sig} onClick={() => act((st) => op.signDelivery(st, d.id, "Aisyah", sig), "Signed. Every SME's passport now shows delivery.")}>✍️ Sign as Aisyah (port)</button>
+              <button className="btn maroon block" disabled={checked < seals.length || !sig} onClick={() => act((st) => op.signDelivery(st, d.id, "Aisyah", sig), "Signed. Every SME's passport now shows delivery.")}>Sign as Aisyah (Penang Port)</button>
               {checked < seals.length && <p className="tiny muted">Check all seals first.</p>}
             </div>
           )}
           {status === "delivered" && payout && (
             <div className={`card ${payout.status === "released" ? "ok" : ""} stack`}>
-              <h2>💸 Step 7 · Pay the lorry company</h2>
+              <h2 className="row"><Banknote size={18} /> Pay the lorry company</h2>
               {payout.status === "held" ? (
                 <>
                   <p className="small">The port has signed. Release the lorry company's 85% from the money held by the payment partner.</p>
                   <button className="btn green block" onClick={() => act((st) => op.releasePayout(st, d.id), "Payment released within 48 hours.")}>Release {rm(payout.amount)} to {h?.name}</button>
                 </>
               ) : (
-                <p className="small">✓ Trip complete. {rm(payout.amount)} paid to {h?.name} on {payout.releasedAt && op.fmtTime(payout.releasedAt)}. Every SME on this lorry has a complete Halal Passport.</p>
+                <p className="small">Trip complete. {rm(payout.amount)} paid to {h?.name} on {payout.releasedAt && op.fmtTime(payout.releasedAt)}. Every SME on this lorry has a complete Halal Passport.</p>
               )}
             </div>
           )}
@@ -197,8 +192,8 @@ function TripView({ d }: { d: Departure }) {
         </div>
 
         <div className="card stack">
-          <div className="row between"><h2>Live halal ledger</h2><Pill kind="ok">tamper-evident</Pill></div>
-          <p className="small muted">Every step above is written here the moment it happens, newest first.</p>
+          <div className="row between"><h2>Trip record</h2><Pill kind="ok">Edits would show</Pill></div>
+          <p className="small muted">Each step is written here the moment it happens, newest first.</p>
           <Timeline events={tripEvents(s, d).slice(0, 12)} />
         </div>
       </div>

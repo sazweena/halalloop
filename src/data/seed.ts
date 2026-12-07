@@ -6,8 +6,8 @@ import type { State } from "./types";
 // realistic week straight away. "Reset demo data" in the admin console rebuilds it.
 export const DEMO_PASSWORD = "halal123";
 export const DEMO_ACCOUNTS = [
-  { role: "sme", email: "aida@halalloop.demo", label: "SME Portal · Puan Aida", note: "What HalalLoop does for the exporter: book, pay, Halal Passport" },
-  { role: "admin", email: "ops@halalloop.demo", label: "Operations · HalalLoop team", note: "How it really works: lorries, live trip, seals, payouts, ledger" },
+  { role: "sme", email: "aida@halalloop.demo", label: "Exporter · Puan Aida", note: "Book pallets, pay, track, share the trip record" },
+  { role: "admin", email: "ops@halalloop.demo", label: "Operations · HalalLoop team", note: "Fill lorries, run trips seal by seal, pay lorry companies" },
 ] as const;
 
 export const ROUTE = "Kedah Halal Park → Penang Port";
@@ -35,10 +35,9 @@ export function buildSeed(now = Date.now()): State {
       status, joined: now - 40 * DAY, halalReady: status === "halal_ready" ? { paid: false, stage: "enrolled" } : undefined,
     });
   add("SME-AIDA", "Aida Premium Sambal", "Puan Aida", "Sambal & chilli paste", "JAKIM-DEMO-0423", "approved");
-  add("SME-KAP", "Kedah Ayam Proses", "Encik Rahman", "Frozen chicken nuggets", "JAKIM-DEMO-0311", "approved");
+  add("SME-KAP", "Kedah Ayam Proses", "Encik Rahman", "Chicken nuggets (ambient-packed)", "JAKIM-DEMO-0311", "approved");
   add("SME-BH", "Bakeri Halia", "Cik Halia", "Biscuits & kuih", "JAKIM-DEMO-0588", "approved");
   add("SME-RU", "Rempah Utara Enterprise", "Encik Zul", "Spice blends", "JAKIM-DEMO-0702", "pending");
-  add("SME-KML", "Kuih Mak Long", "Mak Long", "Frozen kuih", "", "halal_ready");
 
   s.hauliers.push(
     { id: "H-HAFIZ", name: "Hafiz Halal Haulage (demo)", ms2400: "MS2400-DEMO-17", expiry: now + 300 * DAY, plate: "WKA 4821", driver: "Hafiz" },
@@ -50,7 +49,6 @@ export function buildSeed(now = Date.now()): State {
     { id: "U-KAP", email: "rahman@halalloop.demo", name: "Encik Rahman", role: "sme", pass, smeId: "SME-KAP" },
     { id: "U-BH", email: "halia@halalloop.demo", name: "Cik Halia", role: "sme", pass, smeId: "SME-BH" },
     { id: "U-RU", email: "zul@halalloop.demo", name: "Encik Zul", role: "sme", pass, smeId: "SME-RU" },
-    { id: "U-KML", email: "maklong@halalloop.demo", name: "Mak Long", role: "sme", pass, smeId: "SME-KML" },
     { id: "U-HAFIZ", email: "hafiz@halalloop.demo", name: "Hafiz", role: "driver", pass, haulierId: "H-HAFIZ" },
     { id: "U-AISYAH", email: "aisyah@halalloop.demo", name: "Aisyah", role: "port", pass },
     { id: "U-OPS", email: "ops@halalloop.demo", name: "HalalLoop Ops", role: "admin", pass },

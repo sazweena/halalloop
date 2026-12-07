@@ -1,27 +1,37 @@
 import QRCode from "qrcode";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
-import { EVENT_ICON, EVENT_LABEL, type LedgerEvent } from "../lib/ledger";
+import type { LucideIcon } from "lucide-react";
+import { AlertTriangle, Anchor, BadgeCheck, Ban, Banknote, Camera, CheckCircle2, CreditCard, Lock, Package, PenLine, ShieldCheck, Sparkles, Tag, Truck, Route, XCircle } from "lucide-react";
+import { EVENT_LABEL, type EventType, type LedgerEvent } from "../lib/ledger";
+
+export const EVENT_LUCIDE: Record<EventType, LucideIcon> = {
+  cert_checked: ShieldCheck, booked: Package, paid: CreditCard, seals_issued: Tag, lorry_assigned: Truck,
+  clean_check: Sparkles, seal_pickup: Camera, seal_rejected: Ban, door_locked: Lock, departed: Route,
+  door_alert: AlertTriangle, arrived: Anchor, seal_intact: CheckCircle2, seal_broken: XCircle, delivered: PenLine, payout: Banknote,
+};
+export { BadgeCheck };
 import { LORRY_CAPACITY } from "../lib/pricing";
 import { fmtTime } from "../data/ops";
 import { logout, run, useUser } from "../data/store";
 import type { State } from "../data/types";
 
 // ---------- toast ----------
-type Toast = { text: string; kind: "ok" | "bad" | "" } | null;
-const ToastCtx = createContext<(text: string, kind?: "ok" | "bad" | "") => void>(() => {});
+type Toast = { text: string; kind: "ok" | "bad" | ""; link?: [string, string] } | null;
+type ShowToast = (text: string, kind?: "ok" | "bad" | "", link?: [label: string, hash: string]) => void;
+const ToastCtx = createContext<ShowToast>(() => {});
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [t, setT] = useState<Toast>(null);
   const timer = useRef<number>(0);
-  const show = useCallback((text: string, kind: "ok" | "bad" | "" = "") => {
-    setT({ text, kind });
+  const show = useCallback<ShowToast>((text, kind = "", link) => {
+    setT({ text, kind, link });
     clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setT(null), 3600);
+    timer.current = window.setTimeout(() => setT(null), link ? 6000 : 3600);
   }, []);
   return (
     <ToastCtx.Provider value={show}>
       {children}
-      {t && <div className={`toast ${t.kind}`} role="status">{t.text}</div>}
+      {t && <div className={`toast ${t.kind}`} role="status">{t.kind === "ok" ? <CheckCircle2 size={18} /> : t.kind === "bad" ? <AlertTriangle size={18} /> : null}<span>{t.text}</span>{t.link && <a href={`#${t.link[1]}`} onClick={() => setT(null)}>{t.link[0]} →</a>}</div>}
     </ToastCtx.Provider>
   );
 }
@@ -30,10 +40,10 @@ export const useToast = () => useContext(ToastCtx);
 /** Run a data change and show its result as a toast. Returns true on success. */
 export function useAct() {
   const toast = useToast();
-  return <T,>(fn: (s: State) => T, okText?: string | ((v: T) => string)) => {
+  return <T,>(fn: (s: State) => T, okText?: string | ((v: T) => string), link?: [string, string]) => {
     const r = run(fn);
     if (!r.ok) toast(r.error, "bad");
-    else if (okText) toast(typeof okText === "function" ? okText(r.value) : okText, "ok");
+    else if (okText) toast(typeof okText === "function" ? okText(r.value) : okText, "ok", link);
     return r.ok ? { value: r.value } : null;
   };
 }
@@ -41,9 +51,10 @@ export function useAct() {
 // ---------- small pieces ----------
 export const Pill = ({ kind = "", children }: { kind?: string; children: ReactNode }) => <span className={`pill ${kind}`}>{children}</span>;
 
-export function Stat({ v, l, color }: { v: ReactNode; l: string; color?: string }) {
+export function Stat({ v, l, color, icon: Icon }: { v: ReactNode; l: string; color?: string; icon?: LucideIcon }) {
   return (
     <div className="card stat">
+      {Icon && <div className="ic"><Icon size={17} /></div>}
       <div className="v" style={{ color }}>{v}</div>
       <div className="l">{l}</div>
     </div>
@@ -54,7 +65,7 @@ export function FillBar({ others, mine = 0 }: { others: number; mine?: number })
   return (
     <div>
       <div className="fill" role="img" aria-label={`${others + mine} of ${LORRY_CAPACITY} pallets`}>
-        <i style={{ width: `${(others / LORRY_CAPACITY) * 100}%`, background: "var(--navy)" }} />
+        <i style={{ width: `${(others / LORRY_CAPACITY) * 100}%`, background: "#5b6170" }} />
         <i style={{ width: `${(mine / LORRY_CAPACITY) * 100}%`, background: "var(--orange)" }} />
       </div>
       <div className="row between tiny muted" style={{ marginTop: 4 }}>
@@ -69,15 +80,16 @@ export function Timeline({ events, badIndex = -1 }: { events: (LedgerEvent & { o
   return (
     <div className="tl">
       {events.map((e, i) => {
-        const bad = e.ok === false || (badIndex >= 0 && i >= badIndex) || e.t === "seal_rejected" || e.t === "seal_broken";
+        const bad = e.ok === false || (badIndex >= 0 && i >= badIndex) || e.t === "seal_rejected" || e.t === "seal_broken" || e.t === "door_alert";
+        const Ic = EVENT_LUCIDE[e.t] ?? CheckCircle2;
         return (
           <div className="tl-i" key={i}>
-            <div className={`tl-dot ${bad ? "bad" : ""}`}>{EVENT_ICON[e.t] ?? "•"}</div>
+            <div className={`tl-dot ${bad ? "bad" : ""}`}><Ic size={16} /></div>
             <div>
               <b>{EVENT_LABEL[e.t]}</b>
               <div className="small">{e.d}</div>
               <div className="tiny muted">
-                {fmtTime(e.ts)} · {e.by} · <span className="mono">#{e.hash.slice(0, 10)}</span>
+                {fmtTime(e.ts)} · {e.by} · <span className="mono" title="Fingerprint of this step">#{e.hash.slice(0, 8)}</span>
                 {e.ok === false && <span style={{ color: "var(--red)", fontWeight: 700 }}> · hash does not match</span>}
               </div>
             </div>
@@ -102,7 +114,7 @@ export function Modal({ onClose, children, title }: { onClose: () => void; child
       <div className="modal stack" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={title}>
         <div className="row between">
           <h2>{title}</h2>
-          <button className="btn ghost sm" onClick={onClose}>Close</button>
+          <button className="iconbtn" aria-label="Close" onClick={onClose}><XCircle size={18} /></button>
         </div>
         {children}
       </div>
@@ -111,7 +123,7 @@ export function Modal({ onClose, children, title }: { onClose: () => void; child
 }
 
 /** Camera QR scanner with a typed fallback. Calls onCode for every code read. */
-export function Scanner({ onCode, onClose, title = "Scan a halal seal" }: { onCode: (code: string) => void; onClose: () => void; title?: string }) {
+export function Scanner({ onCode, onClose, title = "Scan a seal" }: { onCode: (code: string) => void; onClose: () => void; title?: string }) {
   const [err, setErr] = useState("");
   const [typed, setTyped] = useState("");
   const last = useRef({ code: "", at: 0 });
@@ -242,4 +254,23 @@ export function MobileShell({ tabs, children, roleLabel }: { tabs: { to: string;
   );
 }
 
-export const Empty = ({ children }: { children: ReactNode }) => <div className="card muted" style={{ textAlign: "center", padding: 28 }}>{children}</div>;
+export const Empty = ({ children, icon: Icon = Package }: { children: ReactNode; icon?: LucideIcon }) => (
+  <div className="card muted" style={{ textAlign: "center", padding: 36, display: "grid", justifyItems: "center", gap: 10 }}>
+    <div className="stat"><div className="ic" style={{ width: 44, height: 44 }}><Icon size={22} /></div></div>
+    <div>{children}</div>
+  </div>
+);
+
+/** Horizontal stepper used inside flows (booking, trip). */
+export function Stepper({ steps, at }: { steps: string[]; at: number }) {
+  return (
+    <div className="stepper" aria-label={`Step ${at + 1} of ${steps.length}`}>
+      {steps.map((t, i) => (
+        <div key={t} style={{ display: "contents" }}>
+          <div className={`s ${i < at ? "done" : i === at ? "now" : ""}`}><i>{i < at ? "✓" : i + 1}</i><span>{t}</span></div>
+          {i < steps.length - 1 && <div className={`bar ${i < at ? "done" : ""}`} />}
+        </div>
+      ))}
+    </div>
+  );
+}

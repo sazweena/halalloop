@@ -10,11 +10,16 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@react-three/drei": "^10.7.9",
+    "@react-three/fiber": "^9.8.2",
+    "@types/three": "^0.187.0",
     "html5-qrcode": "2.3.8",
+    "lucide-react": "^1.88.0",
     "qrcode": "1.5.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "react-router-dom": "7.18.4"
+    "react-router-dom": "7.18.4",
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "@types/qrcode": "1.5.6",

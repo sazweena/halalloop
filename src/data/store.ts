@@ -7,7 +7,7 @@ import type { State, User } from "./types";
 // Storage adapter. Today it keeps the data in this browser (works offline at a
 // pitch venue). Going live means replacing load/save with calls to a cloud
 // database; every screen talks to the data only through `run` and `useData`.
-const KEY = "halalloop:data:v2";
+const KEY = "halalloop:data:v3";
 const SESSION = "halalloop:session";
 
 let state: State = load();

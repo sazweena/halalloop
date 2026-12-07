@@ -1,12 +1,15 @@
 import { useState } from "react";
 import { Link, Route, Routes, useParams } from "react-router-dom";
 import { PageHead, Shell } from "../../components/Shell";
-import { Empty, FillBar, Pill, QR, Stat, Timeline, useAct, useToast } from "../../components/ui";
+import { ArrowRight, CalendarClock, FileText, Home, PackagePlus, PiggyBank, ShieldCheck, Truck } from "lucide-react";
+import { Empty, FillBar, Pill, QR, Stat, Stepper, Timeline, useAct, useToast } from "../../components/ui";
+import { LoadView, RouteView } from "../../components/three/Stage3D";
+import { routeFor, slotsFor } from "../../data/views";
 import * as op from "../../data/ops";
 import { BOOKING_STATUS, usePassportLink } from "../../data/passport";
 import { useData, useUser } from "../../data/store";
 import type { Booking, Sme } from "../../data/types";
-import { HALAL_READY_FEE, LORRY_CAPACITY, OWN_LORRY_PER_PALLET, PRICE_PER_PALLET, quote, rm } from "../../lib/pricing";
+import { LORRY_CAPACITY, OWN_LORRY_PER_PALLET, PRICE_PER_PALLET, quote, rm } from "../../lib/pricing";
 
 function useMe() {
   const s = useData();
@@ -22,12 +25,13 @@ export default function SmeApp() {
   return (
     <Shell
       view="sme"
+      sect="Aida Premium Sambal"
       nav={[
-        { to: "/sme", icon: "🏠", label: "Dashboard", end: true },
-        { to: "/sme/book", icon: "📦", label: "Book a lorry", badge: unpaid },
-        { to: "/sme/shipments", icon: "🚚", label: "My shipments" },
-        { to: "/sme/documents", icon: "📄", label: "Documents & passport" },
-        { to: "/sme/certificate", icon: "🛡️", label: "Halal certificate" },
+        { to: "/sme", icon: Home, label: "Home", end: true },
+        { to: "/sme/book", icon: PackagePlus, label: "Book pallets", short: "Book", badge: unpaid },
+        { to: "/sme/shipments", icon: Truck, label: "My shipments", short: "Shipments" },
+        { to: "/sme/documents", icon: FileText, label: "Trip records & seals", short: "Records" },
+        { to: "/sme/certificate", icon: ShieldCheck, label: "Halal certificate", short: "Certificate" },
       ]}
     >
       <Routes>
@@ -46,10 +50,10 @@ export default function SmeApp() {
 function CertBanner({ me }: { me: Sme }) {
   if (me.status === "approved") return null;
   if (me.status === "pending")
-    return <div className="card warn small">⏳ <b>Certificate under review.</b> Our team is checking <span className="mono">{me.certNo}</span> with JAKIM. You can book once it's verified.</div>;
+    return <div className="card warn small"><b>Certificate under review.</b> Our team is checking <span className="mono">{me.certNo}</span> with JAKIM. You can book once it's verified.</div>;
   if (me.status === "rejected")
-    return <div className="card bad small">✕ <b>Certificate could not be verified.</b> Please check it under <Link to="/sme/certificate">Halal certificate</Link>.</div>;
-  return <div className="card warn small">🎓 <b>You're in the Halal-Ready programme.</b> Finish it under <Link to="/sme/certificate">Halal certificate</Link> to start booking.</div>;
+    return <div className="card bad small"><b>Certificate could not be verified.</b> Please check it under <Link to="/sme/certificate">Halal certificate</Link>.</div>;
+  return <div className="card warn small"><b>No valid JAKIM certificate on file.</b> Only certified goods can ride a HalalLoop lorry.</div>;
 }
 
 const STAGES = ["Booked", "Picked up", "On the road", "At port", "Delivered"];
@@ -75,48 +79,45 @@ function Dashboard() {
   const { s, me, mine } = useMe();
   const open = s.departures.filter((d) => d.status === "open").sort((a, b) => a.date - b.date)[0];
   const onOpen = open ? op.bookingsOf(s, open.id).find((b) => b.smeId === me.id) : undefined;
-  const active = mine.find((b) => b.status !== "delivered");
+  const active = mine.find((b) => b.status !== "delivered" && b.status !== "unpaid");
   const paidOnes = mine.filter((b) => b.status !== "unpaid");
   const saved = paidOnes.reduce((n, b) => n + b.pallets * (OWN_LORRY_PER_PALLET - PRICE_PER_PALLET), 0);
+  const cta = !open ? null : !onOpen ? ["Book pallets on this lorry", "/sme/book"] : onOpen.status === "unpaid" ? ["Finish payment", "/sme/book"] : ["Print my seal tags", `/sme/documents/${onOpen.id}`];
   return (
     <div className="stack lg">
-      <PageHead title={`Assalamualaikum, ${me.owner}`} note={`${me.company} · ${me.park}. Book space on a shared halal-certified lorry and track it to the port.`} />
+      <PageHead title={`Assalamualaikum, ${me.owner}`} note={`${me.company} · ${me.park}`} />
       <CertBanner me={me} />
-      <div className="grid4">
-        <Stat v={rm(saved)} l="saved vs booking your own half-empty lorry" color="var(--green)" />
-        <Stat v={paidOnes.reduce((n, b) => n + b.pallets, 0)} l="pallets shipped with HalalLoop" />
-        <Stat v={mine.filter((b) => b.status === "delivered").length} l="trips delivered with halal proof" />
-        <Stat v={me.status === "approved" ? "Verified" : "Pending"} l={`JAKIM certificate ${me.certNo || ""}`} color={me.status === "approved" ? "var(--green)" : "var(--amber)"} />
-      </div>
-      <div className="grid2" style={{ alignItems: "start" }}>
-        {open && (
-          <div className="card stack">
-            <div className="row between">
-              <div>
-                <div className="tiny muted">Next shared lorry</div>
-                <h2>{op.fmtDate(open.date)} · 7:30 AM</h2>
-                <div className="small muted">{open.route}</div>
-              </div>
-              <Pill kind="ok">MS 2400 certified</Pill>
+      {open && (
+        <div className="card pad0">
+          <div className="grid2" style={{ gap: 0 }}>
+            <div className="stack" style={{ padding: 22, alignContent: "start" }}>
+              <span className="eyebrow">Next shared lorry</span>
+              <h2 style={{ fontSize: 22 }}>{op.fmtDate(open.date)} · 7:30 AM</h2>
+              <div className="muted small">{open.route}</div>
+              <div className="row wrap"><Pill kind="ok">MS 2400 halal-certified</Pill><Pill kind="info"><CalendarClock size={12} /> Closes {op.fmtTime(open.cutoff)}</Pill></div>
+              <FillBar others={op.palletsOn(s, open.id) - (onOpen?.pallets ?? 0)} mine={onOpen?.pallets ?? 0} />
+              {onOpen && onOpen.status !== "unpaid" && <div className="card ok small">You're on this lorry with <b>{onOpen.pallets} pallets</b>. Stick one seal tag on each pallet before Thursday.</div>}
+              {cta && <Link to={cta[1]} className="btn lg block">{cta[0]} <ArrowRight size={18} /></Link>}
+              <p className="tiny muted">RM{PRICE_PER_PALLET} per pallet + RM10 weekly booking fee. Nothing else.</p>
             </div>
-            <FillBar others={op.palletsOn(s, open.id) - (onOpen?.pallets ?? 0)} mine={onOpen?.pallets ?? 0} />
-            <div className="tiny muted">Bookings close {op.fmtTime(open.cutoff)}</div>
-            <Link to="/sme/book" className="btn block">{onOpen ? (onOpen.status === "unpaid" ? "Finish payment" : "View my booking") : "Book pallet space"}</Link>
+            <LoadView slots={slotsFor(s, open.id, me.id)} height={340} hud={<div className="hud"><span className="pill plain">{op.palletsOn(s, open.id)} of {LORRY_CAPACITY} spaces booked</span></div>} />
           </div>
-        )}
-        <div className="card stack">
-          <h2>Current shipment</h2>
-          {active && active.status !== "unpaid" ? (
-            <>
-              <div className="row between"><b className="mono">{active.code}</b><Pill kind={BOOKING_STATUS[active.status][1]}>{BOOKING_STATUS[active.status][0]}</Pill></div>
-              <Tracker at={stageOf(s, active)} />
-              <div className="row">
-                <Link to={`/sme/shipments/${active.id}`} className="btn ghost sm">Track</Link>
-                <Link to={`/sme/documents/${active.id}`} className="btn ghost sm">Halal Passport</Link>
-              </div>
-            </>
-          ) : <p className="small muted">No shipment on the road right now.</p>}
         </div>
+      )}
+      <div className="grid4">
+        <Stat icon={PiggyBank} v={rm(saved)} l="saved vs a half-empty lorry of your own" color="var(--green)" />
+        <Stat icon={PackagePlus} v={paidOnes.reduce((n, b) => n + b.pallets, 0)} l="pallets shipped with HalalLoop" />
+        <Stat icon={Truck} v={mine.filter((b) => b.status === "delivered").length} l="trips delivered with proof" />
+        <Stat icon={ShieldCheck} v={me.status === "approved" ? "Verified" : "Pending"} l={`JAKIM certificate ${me.certNo || ""}`} color={me.status === "approved" ? "var(--green)" : "var(--amber)"} />
+      </div>
+      <div className="card stack">
+        <div className="card-h"><h2>Current shipment</h2>{active && <Link to={`/sme/shipments/${active.id}`} className="btn ghost sm">Track live <ArrowRight size={14} /></Link>}</div>
+        {active ? (
+          <>
+            <div className="row between"><b className="mono">{active.code}</b><Pill kind={BOOKING_STATUS[active.status][1]}>{BOOKING_STATUS[active.status][0]}</Pill></div>
+            <Tracker at={stageOf(s, active)} />
+          </>
+        ) : <p className="small muted">Nothing on the road right now. Your last delivered trip is under <Link to="/sme/documents">Trip records</Link>.</p>}
       </div>
     </div>
   );
@@ -131,7 +132,7 @@ function Book() {
   const [n, setN] = useState(4);
   const [method, setMethod] = useState("FPX online banking");
   const d = opens.find((x) => x.id === depId) ?? opens[0];
-  if (!d) return <div className="stack lg"><PageHead title="Book a lorry" note="Choose a weekly halal-certified lorry and book pallet space." /><Empty>No lorries are open for booking right now.</Empty></div>;
+  if (!d) return <div className="stack lg"><PageHead title="Book pallets" note="Choose a weekly halal-certified lorry and book pallet space." /><Empty icon={Truck}>No lorries are open for booking right now. A new weekly lorry opens every Wednesday.</Empty></div>;
   const mineHere = op.bookingsOf(s, d.id).find((b) => b.smeId === me.id);
   const step = !mineHere ? 1 : mineHere.status === "unpaid" ? 2 : 3;
   const used = op.palletsOn(s, d.id) - (mineHere?.pallets ?? 0);
@@ -140,11 +141,9 @@ function Book() {
 
   return (
     <div className="stack lg">
-      <PageHead title="Book a lorry" note="Pay only for the pallets you send. The lorry is halal-certified and shared with other halal SMEs." />
+      <PageHead title="Book pallets" note="Pay only for the pallets you send. The lorry is halal-certified and shared only with other certified halal SMEs." />
       <CertBanner me={me} />
-      <div className="track" style={{ gridTemplateColumns: "repeat(3, 1fr)" }}>
-        {["1. Choose pallets", "2. Pay", "3. Booked"].map((t, i) => <div key={t} className={i + 1 <= step ? "on" : ""}><i />{t}</div>)}
-      </div>
+      <div className="card"><Stepper steps={["Choose pallets", "Pay", "Booked"]} at={step === 3 ? 3 : step - 1} /></div>
 
       <div className="grid2" style={{ alignItems: "start" }}>
         <div className="card stack">
@@ -167,6 +166,8 @@ function Book() {
             </div>
           ) : <div className="row between"><span>Your pallets</span><b style={{ fontSize: 22 }}>{mineHere!.pallets}</b></div>}
           <FillBar others={used} mine={mineHere?.pallets ?? Math.min(n, space)} />
+          <LoadView slots={slotsFor(s, d.id, me.id, mineHere ? 0 : Math.min(n, space))} height={260}
+            hud={<div className="hud"><span className="pill orange plain">Orange = your {mineHere?.pallets ?? Math.min(n, space)} pallets</span></div>} />
         </div>
 
         <div className="card stack">
@@ -182,14 +183,14 @@ function Book() {
 
       {step === 1 && (
         <button className="btn block" style={{ fontSize: 17 }} disabled={me.status !== "approved" || space < 1}
-          onClick={() => act((st) => op.book(st, me.id, d.id, n), "Space reserved. Now pay to confirm.")}>
-          Continue · reserve {n} pallets
+          onClick={() => act((st) => op.book(st, me.id, d.id, n), "Space reserved. Pay below to confirm it.")}>
+          Reserve {n} pallets · {rm(quote(n).total)} <ArrowRight size={18} />
         </button>
       )}
 
       {step === 2 && (
         <div className="card stack">
-          <h2>2. Pay securely</h2>
+          <h2>Pay securely</h2>
           <div className="grid4">
             {["FPX online banking", "DuitNow QR", "Islamic pay-later partner"].map((m) => (
               <label key={m} className={`card row ${method === m ? "soft" : ""}`} style={{ cursor: "pointer", boxShadow: "none" }}>
@@ -199,19 +200,19 @@ function Book() {
           </div>
           <p className="small muted">A licensed payment partner holds your money and releases it to the lorry company only after the port signs for your goods.</p>
           <div className="row wrap">
-            <button className="btn green" style={{ fontSize: 17 }} onClick={() => act((st) => op.pay(st, mineHere!.id), "Paid! Your halal seals and passport are ready.")}>Pay {rm(mineHere!.total)}</button>
+            <button className="btn green" style={{ fontSize: 17 }} onClick={() => act((st) => op.pay(st, mineHere!.id), "Paid. Your seal tags are ready to print.", ["Print seal tags", `/sme/documents/${mineHere!.id}`])}>Pay {rm(mineHere!.total)}</button>
             <button className="btn ghost" onClick={() => act((st) => op.cancel(st, mineHere!.id), "Reservation cancelled.")}>Cancel reservation</button>
           </div>
-          <div className="demo-note">Demo mode: no real money moves.</div>
+          <div className="demo-note">Sample week: no real money moves.</div>
         </div>
       )}
 
       {step === 3 && (
         <div className="card ok stack">
-          <h2>✓ You're booked on {op.fmtDate(d.date)}</h2>
-          <p className="small">Next: stick one numbered halal seal on each pallet. The driver scans them at pickup, and every scan is added to your Halal Passport.</p>
+          <h2>You're booked on {op.fmtDate(d.date)}</h2>
+          <p className="small">Next: stick one numbered, tamper-evident seal on each pallet. The driver scans them at pickup, and every scan is added to your Halal Passport.</p>
           <div className="row wrap">
-            <Link className="btn" to={`/sme/documents/${mineHere!.id}`}>Get seal tags & Halal Passport</Link>
+            <Link className="btn" to={`/sme/documents/${mineHere!.id}`}>Print seal tags <ArrowRight size={16} /></Link>
             <Link className="btn ghost" to={`/sme/shipments/${mineHere!.id}`}>Track shipment</Link>
           </div>
         </div>
@@ -226,7 +227,7 @@ function Shipments() {
   return (
     <div className="stack lg">
       <PageHead title="My shipments" note="Every booking, where it is now, and its halal trip record." />
-      {!mine.length && <Empty>No shipments yet. <Link to="/sme/book">Book your first pallets</Link>.</Empty>}
+      {!mine.length && <Empty icon={Truck}>No shipments yet. <Link to="/sme/book">Book your first pallets</Link>.</Empty>}
       {mine.map((b) => (
         <Link key={b.id} to={`/sme/shipments/${b.id}`} className="card stack" style={{ textDecoration: "none", color: "inherit" }}>
           <div className="row between wrap">
@@ -249,18 +250,25 @@ function Shipment() {
   const h = op.haulierName(s, d);
   return (
     <div className="stack lg">
-      <Link to="/sme/shipments" className="small">← All shipments</Link>
+      <Link to="/sme/shipments" className="crumb">← All shipments</Link>
       <PageHead title={`Shipment ${b.code}`} note={`${d.route} · ${op.fmtDate(d.date)} · ${b.pallets} pallets`}
-        action={<Link className="btn ghost" to={`/sme/documents/${b.id}`}>📄 Halal Passport</Link>} />
+        action={<Link className="btn ghost" to={`/sme/documents/${b.id}`}><FileText size={16} /> Trip record &amp; QR</Link>} />
       {b.status === "unpaid" ? <div className="card warn">Waiting for payment. <Link to="/sme/book">Finish payment</Link></div> : <div className="card"><Tracker at={stageOf(s, b)} /></div>}
+      {b.status !== "unpaid" && (
+        <RouteView {...routeFor(s, d)} height={400} hud={
+          <div className="hud">
+            <Pill kind={d.status === "delivered" ? "ok" : d.status === "in_transit" ? "orange" : "info"}>{["delivered", "arrived"].includes(d.status) ? "At Penang Port" : d.status === "in_transit" ? "On the highway" : d.status === "loading" ? "Picking up" : "Waiting for pickup day"}</Pill>
+            {h && <span className="pill plain">{h.plate}</span>}
+          </div>} />
+      )}
       <div className="grid4">
         <Stat v={h ? h.plate : "—"} l={h ? `${h.name} · MS 2400` : "lorry assigned after bookings close"} />
         <Stat v={`${b.sealIds.filter((x) => s.seals.find((z) => z.id === x)!.status !== "issued").length}/${b.pallets}`} l="seals scanned onto the lorry" />
         <Stat v={rm(b.total)} l="fixed price paid" />
       </div>
       <div className="card stack">
-        <h2>Halal trip record</h2>
-        <p className="small muted">Each step is fingerprinted and linked to the one before, so it can't be changed later.</p>
+        <h2>Trip record</h2>
+        <p className="small muted">Every check on your pallets, in order. Each step is linked to the one before, so a later edit would show.</p>
         <Timeline events={b.chain} />
       </div>
     </div>
@@ -275,11 +283,11 @@ function Documents() {
   const paid = mine.filter((b) => b.status !== "unpaid");
   const b = paid.find((x) => x.id === id) ?? paid[0];
   const link = usePassportLink(s, b);
-  if (!b) return <div className="stack lg"><PageHead title="Documents & passport" note="Seal tags, receipts and the Halal Passport for each shipment." /><Empty>Documents appear here after you pay for a booking.</Empty></div>;
+  if (!b) return <div className="stack lg"><PageHead title="Trip records & seals" note="Seal tags, receipts and the buyer QR for each shipment." /><Empty icon={FileText}>These appear after you pay for a booking. <Link to="/sme/book">Book pallets</Link></Empty></div>;
   const d = op.dep(s, b.depId);
   return (
     <div className="stack lg">
-      <PageHead title="Documents & passport" note="Seal tags, receipts and the Halal Passport for each shipment."
+      <PageHead title="Trip records & seals" note="Seal tags to print, your receipt, and the QR your buyer scans (the Halal Passport)."
         action={<select className="input noprint" style={{ width: "auto" }} value={b.id} onChange={(e) => (location.hash = `#/sme/documents/${e.target.value}`)}>
           {paid.map((x) => <option key={x.id} value={x.id}>{x.code} · {op.fmtDate(op.dep(s, x.depId).date)}</option>)}
         </select>} />
@@ -328,9 +336,6 @@ function Documents() {
 // ---------- Certificate ----------
 function Certificate() {
   const { me } = useMe();
-  const act = useAct();
-  const [cert, setCert] = useState("");
-  const [exp, setExp] = useState("");
   return (
     <div className="stack lg">
       <PageHead title="Halal certificate" note="Only JAKIM-certified goods can ride a HalalLoop lorry. We check every certificate before your first booking." />
@@ -342,33 +347,14 @@ function Certificate() {
         {me.certExpiry > 0 && <div className="row between"><span className="muted small">Valid until</span><b>{op.fmtDateY(me.certExpiry)}</b></div>}
         <div className="row between">
           <span className="muted small">Status</span>
-          <Pill kind={{ approved: "ok", pending: "warn", rejected: "bad", halal_ready: "orange" }[me.status]}>
-            {{ approved: "Verified by HalalLoop", pending: "Being checked", rejected: "Not verified", halal_ready: "Halal-Ready programme" }[me.status]}
+          <Pill kind={{ approved: "ok", pending: "warn", rejected: "bad", halal_ready: "warn" }[me.status]}>
+            {{ approved: "Checked on MYeHALAL", pending: "Being checked", rejected: "Not verified", halal_ready: "No certificate" }[me.status]}
           </Pill>
         </div>
       </div>
-      {me.status === "halal_ready" && (
-        <div className="card stack" style={{ maxWidth: 620 }}>
-          <h2>🎓 Halal-Ready package</h2>
-          <p className="small">Training and paperwork support with our halal-institute partner so you can apply to JAKIM. Eligible Bumiputera SMEs may get MARA certification support.</p>
-          <ol className="small" style={{ margin: 0, paddingLeft: 18 }}>
-            <li>Join the package ({rm(HALAL_READY_FEE)})</li>
-            <li>Attend training and prepare your JAKIM application</li>
-            <li>JAKIM certifies you → enter the certificate here → start shipping</li>
-          </ol>
-          {!me.halalReady?.paid ? (
-            <button className="btn" onClick={() => act((s) => op.payHalalReady(s, me.id), "Welcome to Halal-Ready! Our partner will contact you.")}>Join Halal-Ready · {rm(HALAL_READY_FEE)}</button>
-          ) : (
-            <form className="stack" onSubmit={(e) => { e.preventDefault(); act((s) => op.finishHalalReady(s, me.id, cert, exp ? new Date(exp + "T23:59:00").getTime() : 0), "Certificate sent for checking."); }}>
-              <Pill kind="ok">✓ Enrolled · training in progress</Pill>
-              <p className="small">Got your JAKIM certificate? Enter it here:</p>
-              <input className="input mono" placeholder="Certificate number" value={cert} onChange={(e) => setCert(e.target.value)} required />
-              <input className="input" type="date" value={exp} onChange={(e) => setExp(e.target.value)} required />
-              <button className="btn">Submit certificate</button>
-            </form>
-          )}
-        </div>
-      )}
+      <div className="card soft small" style={{ maxWidth: 620 }}>
+        <b>What we check, and when.</b> Before each booking we confirm the certificate is valid past the trip date. At pickup the driver only loads pallets with seals issued to you, and our field team checks the goods match the products on your certificate.
+      </div>
       <p className="tiny muted">HalalLoop never issues halal certificates. Only JAKIM and state religious councils do.</p>
     </div>
   );

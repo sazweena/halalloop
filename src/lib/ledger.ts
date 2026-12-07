@@ -22,7 +22,7 @@ export const EVENT_LABEL: Record<EventType, string> = {
   cert_checked: "Halal certificate checked",
   booked: "Pallets booked",
   paid: "Payment held safely",
-  seals_issued: "Numbered halal seals issued",
+  seals_issued: "Numbered tamper-evident seals issued",
   lorry_assigned: "Halal-certified lorry assigned",
   clean_check: "Clean-lorry check passed",
   seal_pickup: "Seal scanned at pickup",

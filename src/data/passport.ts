@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 import { encodePassport, type PassportData } from "../lib/passportLink";
 import type { Booking, State } from "./types";
 
+/** Set when a buyer has verified a passport (used to show the buyer view as done). */
+export const VERIFIED_KEY = "halalloop:verified";
+
 export function passportOf(s: State, b: Booking): PassportData {
   const sme = s.smes.find((x) => x.id === b.smeId)!;
   const d = s.departures.find((x) => x.id === b.depId)!;
