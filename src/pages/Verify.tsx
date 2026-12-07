@@ -46,11 +46,22 @@ export default function Verify() {
   };
 
   let v: VerifiedPassport | null = null;
+  // Second check: compare against HalalLoop's own copy of the record (in the live service this is a server lookup).
+  let copy: "match" | "differs" | "unknown" = "unknown";
   if (wire) {
     const w: Wire = structuredClone(wire);
-    if (tamper && w.ev.length > 3) w.ev[3][3] = w.ev[3][3] + " (edited later)";
+    if (tamper && w.ev.length > 3) w.ev[3][3] = w.ev[3][3] + " ·  changed to say pallets were re-sealed";
     v = verifyWire(w);
+    const b = s.bookings.find((x) => x.code === w.id);
+    if (b) {
+      const ref = passportOf(s, b);
+      const root = b.chain.length ? b.chain[b.chain.length - 1].hash : "";
+      const same = root === v.root && ref.company === v.company && ref.product === v.product && ref.cert === v.cert;
+      copy = same && v.intact ? "match" : "differs";
+    }
   }
+  const ok = !!v && v.intact && copy !== "differs";
+  useEffect(() => { if (tamper) window.scrollTo({ top: 0, behavior: "smooth" }); }, [tamper]);
 
   return (
     <div style={{ maxWidth: 640, margin: "0 auto", padding: "20px 16px 60px" }} className="stack lg">
@@ -63,7 +74,7 @@ export default function Verify() {
         <div className="card stack">
           <span className="eyebrow">For buyers</span>
           <h1>Check a halal shipment</h1>
-          <p className="muted">Scan the QR on the shipment papers (the Halal Passport). You'll see every check from the factory to the port, and whether anyone changed the record afterwards.</p>
+          <p className="muted">Scan the QR on the shipment papers. You'll see every check from the factory to the port, and whether anyone changed the record afterwards.</p>
           {sample && <button className="btn lg" onClick={() => nav(`/verify/${sample}`)}><Sparkles size={18} /> Open a sample shipment</button>}
           <button className="btn ghost" onClick={() => setScan(true)}><Camera size={17} /> Scan a QR with your camera</button>
           <form className="row" onSubmit={(e) => { e.preventDefault(); openLink(paste); }}>
@@ -73,44 +84,55 @@ export default function Verify() {
           {err && <div className="card bad small">{err}</div>}
         </div>
       )}
-      {scan && <Scanner title="Scan a Halal Passport QR" onClose={() => setScan(false)} onCode={openLink} />}
+      {scan && <Scanner title="Scan a trip-record QR" onClose={() => setScan(false)} onCode={openLink} />}
 
       {code && !v && !err && <div className="card stack"><div className="skeleton" style={{ height: 22, width: "40%" }} /><div className="skeleton" style={{ height: 14 }} /><div className="skeleton" style={{ height: 14, width: "70%" }} /></div>}
       {code && err && <div className="card bad">{err}</div>}
 
       {v && (
         <>
-          <div className={`card ${v.intact ? "ok" : "bad"} stack`}>
+          <div className={`card ${ok ? "ok" : "bad"} stack`}>
             <div className="row between">
-              <h1 style={{ fontSize: 22 }} className="row">{v.intact ? <ShieldCheck size={26} /> : <ShieldX size={26} />}{v.intact ? "Record intact" : "Record has been changed"}</h1>
-              <Pill kind={v.intact ? "ok" : "bad"}>{v.events.length} steps</Pill>
+              <h1 style={{ fontSize: 22 }} className="row">{ok ? <ShieldCheck size={26} /> : <ShieldX size={26} />}{ok ? "Record intact" : "Record has been changed"}</h1>
+              <Pill kind={ok ? "ok" : "bad"}>{v.events.length} steps</Pill>
             </div>
             <p className="small">
-              {v.intact
-                ? "Every step matches its fingerprint and links to the step before it. Nothing has been edited since it was recorded."
-                : "A step no longer matches its fingerprint, so every step after it breaks too. Someone changed this record after it was written; don't rely on it."}
+              {!v.intact
+                ? "A step no longer matches its fingerprint, so the links after it break too. Someone changed this record after it was written; don't rely on it."
+                : copy === "differs"
+                  ? `This link does not match HalalLoop's copy of ${v.id}. It may have been rebuilt or altered; ask the exporter for a fresh QR.`
+                  : `Every step matches its fingerprint and links to the step before it${copy === "match" ? `, and the record matches HalalLoop's copy of ${v.id}` : ""}. Nothing has been edited since it was recorded.`}
             </p>
+            <div className="row wrap tiny" style={{ gap: 6 }}>
+              <span className={`pill ${v.intact ? "ok" : "bad"}`}>{v.intact ? "Chain of fingerprints: OK" : "Chain of fingerprints: broken"}</span>
+              <span className={`pill ${copy === "match" ? "ok" : copy === "differs" ? "bad" : "plain"}`}>{copy === "match" ? "Matches HalalLoop's copy" : copy === "differs" ? "Differs from HalalLoop's copy" : "HalalLoop copy: not in this sample"}</span>
+            </div>
             <div className="chain" aria-label="Chain of recorded steps">
               {v.events.map((e, i) => {
                 const Ic = EVENT_LUCIDE[e.t] ?? CheckCircle2;
                 const bad = e.ok === false;
+                const first = bad && (i === 0 || v!.events[i - 1].ok !== false);
                 return (
                   <div key={i} style={{ display: "contents" }}>
                     {i > 0 && <div className={`link ${bad ? "bad" : ""}`} />}
                     <div className={`blk ${bad ? "bad" : ""}`} title={e.d}>
                       <Ic size={14} />
-                      <b>{EVENT_LABEL[e.t]}</b>
-                      <span className="mono" style={{ opacity: 0.7 }}>#{e.hash.slice(0, 6)}</span>
+                      <b>{i + 1}. {EVENT_LABEL[e.t]}</b>
+                      <span className="mono" style={{ opacity: 0.7 }}>{bad ? (first ? "edited here" : "link broken") : `#${e.hash.slice(0, 6)}`}</span>
                     </div>
                   </div>
                 );
               })}
             </div>
           </div>
+          <div className="card soft small stack" style={{ gap: 6 }}>
+            <div><b>What this proves:</b> no step was changed after it was recorded, and the link matches HalalLoop's record.</div>
+            <div><b>What it doesn't prove:</b> that the product is halal (JAKIM certifies that, so check the certificate number on MYeHALAL), or that every entry was true when it was made.</div>
+          </div>
           <div className="card stack">
             <div className="row between wrap">
               <div>
-                <div className="tiny muted">Passport</div>
+                <div className="tiny muted">Trip record</div>
                 <b className="mono">{v.id}</b>
               </div>
               <Pill kind="info">{v.pallets} pallets</Pill>
@@ -127,11 +149,11 @@ export default function Verify() {
           <div className="card stack">
             <h2>The halal trip, step by step</h2>
             <Timeline events={v.events} />
-            <div className="tiny muted mono" style={{ wordBreak: "break-all" }}>Final fingerprint: {v.root}</div>
+            <div className="tiny muted mono" style={{ wordBreak: "break-all" }}>Fingerprint of the last step (it seals every step before it): {v.root}</div>
           </div>
           <div className="card soft stack">
             <b>What if someone edits a past step?</b>
-            <p className="small">Try it: this changes step 4's wording, the way a dishonest edit would. Watch the chain above turn red from that step on.</p>
+            <p className="small">Try it: this rewrites step 4 after the fact, the way a dishonest edit would. The page jumps to the top so you can watch the chain turn red from step 4 on.</p>
             <button className={`btn ${tamper ? "green" : "red"}`} onClick={() => setTamper(!tamper)}>
               {tamper ? "Undo the edit" : "Edit step 4"}
             </button>

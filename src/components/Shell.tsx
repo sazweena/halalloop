@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import type { LucideIcon } from "lucide-react";
-import { Factory, LayoutDashboard, LogOut, RotateCcw, ScanLine, ShieldCheck } from "lucide-react";
+import { Factory, LayoutDashboard, LogOut, RotateCcw, ScanLine, ShieldCheck, MoreHorizontal } from "lucide-react";
 import { logout, resetDemo, useUser } from "../data/store";
 import { VERIFIED_KEY } from "../data/passport";
 
@@ -22,6 +22,7 @@ export function Shell({ view, nav, sect, children }: { view: View; nav: NavItem[
   const user = useUser();
   const go = useNavigate();
   const [open, setOpen] = useState(false);
+  const [more, setMore] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -38,9 +39,9 @@ export function Shell({ view, nav, sect, children }: { view: View; nav: NavItem[
       <header className="appbar">
         <Link to="/" className="brand" aria-label="HalalLoop home"><img src="./logo.png" alt="" /><span>HalalLoop</span></Link>
         <div className="roleswitch" role="tablist" aria-label="Choose who you are">
-          <button role="tab" aria-selected={view === "sme"} className={view === "sme" ? "on" : ""} onClick={() => switchTo("sme")}><Factory size={15} /><span className="lbl">Exporter</span></button>
-          <button role="tab" aria-selected={view === "admin"} className={view === "admin" ? "on" : ""} onClick={() => switchTo("admin")}><LayoutDashboard size={15} /><span className="lbl">Operations</span></button>
-          <button role="tab" aria-selected={false} onClick={() => go("/verify")}><ScanLine size={15} /><span className="lbl">Buyer check</span></button>
+          <button role="tab" aria-selected={view === "sme"} className={view === "sme" ? "on" : ""} aria-label="Exporter view" onClick={() => switchTo("sme")}><Factory size={15} /><span className="lbl">Exporter</span></button>
+          <button role="tab" aria-selected={view === "admin"} className={view === "admin" ? "on" : ""} aria-label="Operations view" onClick={() => switchTo("admin")}><LayoutDashboard size={15} /><span className="lbl">Operations</span></button>
+          <button role="tab" aria-selected={false} aria-label="Buyer check" onClick={() => go("/verify")}><ScanLine size={15} /><span className="lbl">Buyer check</span></button>
         </div>
         <div className="right" ref={menuRef} style={{ position: "relative" }}>
           <button className="avatar" style={{ border: "none", cursor: "pointer" }} aria-label="Account menu" aria-expanded={open} onClick={() => setOpen(!open)}>{initials}</button>
@@ -69,12 +70,24 @@ export function Shell({ view, nav, sect, children }: { view: View; nav: NavItem[
         <main className="main">{children}</main>
       </div>
       <nav className="tabbar" aria-label="Main">
-        {nav.slice(0, 5).map((n) => (
+        {nav.slice(0, nav.length > 5 ? 4 : 5).map((n) => (
           <NavLink key={n.to} to={n.to} end={n.end}>
             <n.icon size={21} />{n.short ?? n.label}{!!n.badge && <span className="badge">{n.badge}</span>}
           </NavLink>
         ))}
+        {nav.length > 5 && (
+          <button className="morebtn" aria-expanded={more} onClick={() => setMore(!more)}>
+            <MoreHorizontal size={21} />More{nav.slice(4).some((n) => n.badge) && <span className="badge">•</span>}
+          </button>
+        )}
       </nav>
+      {more && (
+        <div className="sheet" role="menu" onClick={() => setMore(false)}>
+          {nav.slice(4).map((n) => (
+            <NavLink key={n.to} to={n.to} end={n.end} role="menuitem"><n.icon size={18} />{n.label}{!!n.badge && <span className="pill orange" style={{ marginLeft: "auto" }}>{n.badge}</span>}</NavLink>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

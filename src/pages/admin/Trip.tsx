@@ -24,7 +24,7 @@ export function Trip() {
     return (
       <div className="stack lg">
         <PageHead title="Live trip" note="Follow one lorry from the clean-lorry check to the port signature and payout." />
-        <Empty icon={Truck}>No trip running right now. <Link to="/ops/lorries">Open a lorry, close its bookings and assign a certified lorry</Link> to start one.</Empty>
+        <Empty icon={Truck}>No trip running right now. <Link to="/ops/lorries">Open this week's lorry, close bookings and assign a certified lorry</Link> to start one, or look back at <Link to="/ops/ledger">last week's completed trip record</Link>.</Empty>
       </div>
     );
   return <TripView d={d} />;
@@ -89,6 +89,7 @@ function TripView({ d }: { d: Departure }) {
           <div className="hud">
             <Pill kind={status === "delivered" ? "ok" : rv.alert ? "bad" : "orange"}>{rv.alert ? "Exception raised" : status === "loading" ? `Picking up · stop ${rv.stopIndex + 1} of ${stops.length}` : status === "in_transit" ? "On the highway" : status === "arrived" ? "At Penang Port" : status === "delivered" ? "Delivered" : "Ready to start"}</Pill>
             <span className="pill plain">{loaded}/{seals.length} seals on board</span>
+            {d.rejected.length > 0 && <span className="pill warn">{d.rejected.length} unknown pallet refused</span>}
           </div>
           <div className="hud-b"><span className="legend" style={{ background: "rgba(255,255,255,.9)", padding: "4px 8px", borderRadius: 8 }}><span><i style={{ background: "#f2541b" }} />Route driven</span><span><i style={{ background: "#12805c", opacity: .5 }} />Allowed corridor</span><span><i style={{ background: "#7a0e0e" }} />Factory</span></span></div>
         </>} />
@@ -176,7 +177,7 @@ function TripView({ d }: { d: Departure }) {
                   <button className="btn green block" onClick={() => act((st) => op.releasePayout(st, d.id), "Payment released within 48 hours.")}>Release {rm(payout.amount)} to {h?.name}</button>
                 </>
               ) : (
-                <p className="small">Trip complete. {rm(payout.amount)} paid to {h?.name} on {payout.releasedAt && op.fmtTime(payout.releasedAt)}. Every SME on this lorry has a complete Halal Passport.</p>
+                <p className="small">Trip complete. {rm(payout.amount)} paid to {h?.name} on {payout.releasedAt && op.fmtTime(payout.releasedAt)}. Every exporter on this lorry now has a complete trip record to share with their buyer.</p>
               )}
             </div>
           )}

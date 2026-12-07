@@ -1,18 +1,16 @@
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowRight, Factory, LayoutDashboard, Lock, PackageCheck, QrCode, ScanLine, ShieldCheck, Truck } from "lucide-react";
 import { LoadView } from "../components/three/Stage3D";
-import { demoLogin } from "../data/store";
-import { MINE_COLOR } from "../data/views";
+import { demoLogin, useData } from "../data/store";
+import { slotsFor } from "../data/views";
+import * as op from "../data/ops";
 import { HAULIER_SHARE, LORRY_CAPACITY, OWN_LORRY_PER_PALLET, PRICE_PER_PALLET } from "../lib/pricing";
-
-const HERO_SLOTS = [
-  ...Array(4).fill({ color: "#2e5aac" }),
-  ...Array(3).fill({ color: "#12805c" }),
-  ...Array(4).fill({ color: MINE_COLOR, mine: false }),
-];
 
 export default function Landing() {
   const nav = useNavigate();
+  const s = useData();
+  const open = s.departures.filter((d) => d.status === "open").sort((a, b) => a.date - b.date)[0];
+  const booked = open ? op.palletsOn(s, open.id) : 0;
   const enter = (role: "sme" | "admin") => {
     demoLogin(role);
     nav(role === "sme" ? "/sme" : "/ops");
@@ -31,20 +29,20 @@ export default function Landing() {
           </nav>
           <div className="land-grid">
             <div>
-              <span className="pill ok plain"><ShieldCheck size={14} /> Halal-certified lorries only · Kedah &amp; Penang → Penang Port</span>
+              <span className="pill ok plain wrapok"><ShieldCheck size={14} /> Halal-certified lorries only · Kedah &amp; Penang → Penang Port</span>
               <h1 style={{ marginTop: 16 }}>Share the lorry.<br />Keep it halal. <em>Prove it.</em></h1>
               <p className="land-sub">
                 Small halal exporters book space on a shared, halal-certified lorry and pay per pallet: <b>RM{PRICE_PER_PALLET}</b> instead of about <b>RM{OWN_LORRY_PER_PALLET}</b> on a half-empty lorry. Every pallet is sealed and scanned, and your buyer checks the whole trip with one QR code.
               </p>
               <div className="row wrap" style={{ marginTop: 24, gap: 10 }}>
                 <button className="btn lg" onClick={() => enter("sme")}>Book pallets now <ArrowRight size={18} /></button>
-                <button className="btn lg ghost" onClick={() => enter("admin")}>See how a trip runs</button>
+                <button className="btn lg ghost" onClick={() => enter("admin")}>Open the control tower</button>
               </div>
               <p className="tiny muted" style={{ marginTop: 12 }}>No sign-up needed. You're using a sample week with sample companies.</p>
             </div>
-            <LoadView slots={HERO_SLOTS} height={380} spin hud={
+            <LoadView slots={open ? slotsFor(s, open.id) : []} height={380} spin hud={
               <>
-                <div className="hud"><span className="pill info">This Thursday's lorry</span><span className="pill orange">11 of {LORRY_CAPACITY} pallets booked</span></div>
+                <div className="hud"><span className="pill info">{open ? `Lorry for ${op.fmtDate(open.date)}` : "Next lorry"}</span><span className="pill orange">{booked} of {LORRY_CAPACITY} pallets booked</span></div>
                 <div className="hud-b"><span className="pill plain" style={{ background: "rgba(255,255,255,.92)" }}>Drag to turn the lorry</span></div>
               </>
             } />
@@ -97,7 +95,7 @@ export default function Landing() {
 
         <section className="facts">
           <div className="fact"><div className="v">RM{PRICE_PER_PALLET}</div><div className="small muted">per pallet, about {saving}% less than a half-empty lorry</div></div>
-          <div className="fact"><div className="v">{Math.round(HAULIER_SHARE * 100)}%</div><div className="small muted">goes to the certified lorry company, paid within 48 hours</div></div>
+          <div className="fact"><div className="v">{Math.round(HAULIER_SHARE * 100)}%</div><div className="small muted">of pallet charges go to the certified lorry company, paid within 48 hours</div></div>
           <div className="fact"><div className="v">{LORRY_CAPACITY}</div><div className="small muted">pallet spaces per lorry; it leaves once 10+ are booked</div></div>
           <div className="fact"><div className="v">0</div><div className="small muted">certificates issued by us: JAKIM certifies the product, we protect it on the road</div></div>
         </section>

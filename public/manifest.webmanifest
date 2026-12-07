@@ -1,7 +1,7 @@
 {
   "name": "HalalLoop",
   "short_name": "HalalLoop",
-  "description": "Shared halal-certified lorries for small halal exporters, with a verifiable Halal Passport.",
+  "description": "Shared halal-certified lorries for small halal exporters, with a trip record buyers can check by QR.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

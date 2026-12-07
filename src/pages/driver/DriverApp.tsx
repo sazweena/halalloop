@@ -69,7 +69,7 @@ function RunView({ d, driver }: { d: Departure; driver: string }) {
         <div className="tiny muted">{d.code} · {op.fmtDate(d.date)}</div>
         <h1>{d.route}</h1>
         <div className="row wrap" style={{ marginTop: 6 }}>
-          <Pill kind="ok">{h.plate} · MS 2400</Pill>
+          <Pill kind="ok">{h.plate} · MS 2400-1</Pill>
           <Pill kind="info">{seals.length} pallets · {d.stops.length} stops</Pill>
         </div>
       </div>
@@ -180,7 +180,7 @@ function Earnings() {
         <Stat v={rm(paid)} l="paid to your company" color="var(--green)" />
         <Stat v={rm(held)} l="releasing within 48 h" />
       </div>
-      <p className="small muted">You receive 85% of every booking on your lorry, paid within 48 hours of the port signing.</p>
+      <p className="small muted">You receive 85% of the pallet charges on your lorry, paid within 48 hours of the port signing.</p>
       {mine.map((p) => {
         const d = op.dep(s, p.depId);
         return (

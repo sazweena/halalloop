@@ -3,7 +3,7 @@ import type { RouteProps } from "../components/three/RouteScene";
 import * as op from "./ops";
 import type { Departure, State } from "./types";
 
-const PALETTE = ["#2e5aac", "#12805c", "#a85a00", "#7c4dbd", "#0f7d8c", "#b0476b"];
+const PALETTE = ["#2e5aac", "#12805c", "#455a64", "#7c4dbd", "#0f7d8c", "#b0476b"];
 export const MINE_COLOR = "#f2541b";
 
 /** Stable colour per SME so the same company looks the same everywhere. */
@@ -46,6 +46,7 @@ export function routeFor(s: State, d: Departure): RouteProps {
     phase,
     stopIndex: firstOpen < 0 ? Math.max(0, stops.length - 1) : firstOpen,
     locked: d.status === "in_transit",
-    alert: s.alerts.some((a) => a.depId === d.id && a.open && a.level === "bad"),
+    // A refused pallet is a control working, not a breach; only broken seals / route issues turn the map red.
+    alert: s.alerts.some((a) => a.depId === d.id && a.open && a.level === "bad" && !/refused/i.test(a.text)),
   };
 }

@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from "react";
-import { HashRouter, Navigate, Route, Routes, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { HashRouter, Navigate, useLocation, Route, Routes, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ToastProvider } from "./components/ui";
 import { demoLogin, useUser } from "./data/store";
 import type { Role } from "./data/types";
@@ -36,10 +36,18 @@ function DemoEntry() {
   return null;
 }
 
+/** New page = start at the top (the hash router doesn't do this by itself). */
+function ScrollTop() {
+  const { pathname } = useLocation();
+  useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
+  return null;
+}
+
 export default function App() {
   return (
     <ToastProvider>
       <HashRouter>
+        <ScrollTop />
         <Routes>
           <Route path="/" element={<Landing />} />
           <Route path="/login" element={<Login />} />

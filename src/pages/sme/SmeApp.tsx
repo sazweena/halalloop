@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, Route, Routes, useParams } from "react-router-dom";
 import { PageHead, Shell } from "../../components/Shell";
 import { ArrowRight, CalendarClock, FileText, Home, PackagePlus, PiggyBank, ShieldCheck, Truck } from "lucide-react";
@@ -81,7 +81,7 @@ function Dashboard() {
   const onOpen = open ? op.bookingsOf(s, open.id).find((b) => b.smeId === me.id) : undefined;
   const active = mine.find((b) => b.status !== "delivered" && b.status !== "unpaid");
   const paidOnes = mine.filter((b) => b.status !== "unpaid");
-  const saved = paidOnes.reduce((n, b) => n + b.pallets * (OWN_LORRY_PER_PALLET - PRICE_PER_PALLET), 0);
+  const saved = paidOnes.reduce((n, b) => n + b.pallets * OWN_LORRY_PER_PALLET - b.total, 0);
   const cta = !open ? null : !onOpen ? ["Book pallets on this lorry", "/sme/book"] : onOpen.status === "unpaid" ? ["Finish payment", "/sme/book"] : ["Print my seal tags", `/sme/documents/${onOpen.id}`];
   return (
     <div className="stack lg">
@@ -94,7 +94,7 @@ function Dashboard() {
               <span className="eyebrow">Next shared lorry</span>
               <h2 style={{ fontSize: 22 }}>{op.fmtDate(open.date)} · 7:30 AM</h2>
               <div className="muted small">{open.route}</div>
-              <div className="row wrap"><Pill kind="ok">MS 2400 halal-certified</Pill><Pill kind="info"><CalendarClock size={12} /> Closes {op.fmtTime(open.cutoff)}</Pill></div>
+              <div className="row wrap"><Pill kind="ok">MS 2400-1 halal-certified</Pill><Pill kind="info"><CalendarClock size={12} /> Closes {op.fmtTime(open.cutoff)}</Pill></div>
               <FillBar others={op.palletsOn(s, open.id) - (onOpen?.pallets ?? 0)} mine={onOpen?.pallets ?? 0} />
               {onOpen && onOpen.status !== "unpaid" && <div className="card ok small">You're on this lorry with <b>{onOpen.pallets} pallets</b>. Stick one seal tag on each pallet before Thursday.</div>}
               {cta && <Link to={cta[1]} className="btn lg block">{cta[0]} <ArrowRight size={18} /></Link>}
@@ -105,9 +105,9 @@ function Dashboard() {
         </div>
       )}
       <div className="grid4">
-        <Stat icon={PiggyBank} v={rm(saved)} l="saved vs a half-empty lorry of your own" color="var(--green)" />
+        <Stat icon={PiggyBank} v={rm(saved)} l="saved vs a half-empty lorry of your own (fees included)" color="var(--green)" />
         <Stat icon={PackagePlus} v={paidOnes.reduce((n, b) => n + b.pallets, 0)} l="pallets shipped with HalalLoop" />
-        <Stat icon={Truck} v={mine.filter((b) => b.status === "delivered").length} l="trips delivered with proof" />
+        {(() => { const n = mine.filter((b) => b.status === "delivered").length; return <Stat icon={Truck} v={n} l={`${n === 1 ? "trip" : "trips"} delivered with proof`} />; })()}
         <Stat icon={ShieldCheck} v={me.status === "approved" ? "Verified" : "Pending"} l={`JAKIM certificate ${me.certNo || ""}`} color={me.status === "approved" ? "var(--green)" : "var(--amber)"} />
       </div>
       <div className="card stack">
@@ -117,7 +117,7 @@ function Dashboard() {
             <div className="row between"><b className="mono">{active.code}</b><Pill kind={BOOKING_STATUS[active.status][1]}>{BOOKING_STATUS[active.status][0]}</Pill></div>
             <Tracker at={stageOf(s, active)} />
           </>
-        ) : <p className="small muted">Nothing on the road right now. Your last delivered trip is under <Link to="/sme/documents">Trip records</Link>.</p>}
+        ) : <p className="small muted">Nothing on the road right now. Your last delivered trip is under <Link className="inl" to="/sme/documents">Trip records</Link>.</p>}
       </div>
     </div>
   );
@@ -149,7 +149,7 @@ function Book() {
         <div className="card stack">
           <label className="field">
             Lorry (route & departure)
-            <select className="input" value={d.id} disabled={step > 1} onChange={(e) => setDepId(e.target.value)}>
+            <select className="input" aria-label="Lorry and departure" value={d.id} disabled={step > 1} onChange={(e) => setDepId(e.target.value)}>
               {opens.map((o) => <option key={o.id} value={o.id}>{o.route} · {op.fmtDate(o.date)}</option>)}
             </select>
           </label>
@@ -161,13 +161,13 @@ function Book() {
                 <button className="btn ghost" aria-label="Fewer pallets" onClick={() => setN(Math.max(1, n - 1))}>−</button>
                 <div style={{ fontSize: 36, fontWeight: 800, minWidth: 64, textAlign: "center" }}>{n}</div>
                 <button className="btn ghost" aria-label="More pallets" onClick={() => setN(Math.min(6, space, n + 1))}>+</button>
-                <span className="small muted">{space} spaces left</span>
+                <span className="small muted">{Math.max(0, space - n)} of {space} spaces left after yours · up to 6 per exporter</span>
               </div>
             </div>
           ) : <div className="row between"><span>Your pallets</span><b style={{ fontSize: 22 }}>{mineHere!.pallets}</b></div>}
           <FillBar others={used} mine={mineHere?.pallets ?? Math.min(n, space)} />
           <LoadView slots={slotsFor(s, d.id, me.id, mineHere ? 0 : Math.min(n, space))} height={260}
-            hud={<div className="hud"><span className="pill orange plain">Orange = your {mineHere?.pallets ?? Math.min(n, space)} pallets</span></div>} />
+            hud={<div className="hud"><span className="pill orange plain">Orange = your {mineHere?.pallets ?? Math.min(n, space)} {(mineHere?.pallets ?? Math.min(n, space)) === 1 ? "pallet" : "pallets"}</span></div>} />
         </div>
 
         <div className="card stack">
@@ -176,7 +176,8 @@ function Book() {
           <div className="row between"><span>Weekly booking fee</span><b>{rm(q.bookingFee)}</b></div>
           <div className="row between"><span>Halal handling, seals & proof</span><Pill kind="ok">Included</Pill></div>
           <div className="row between" style={{ fontSize: 22, borderTop: "1px solid var(--line)", paddingTop: 10 }}><b>Total</b><b>{rm(q.total)}</b></div>
-          <div className="card ok small">You save <b>{rm(q.saving)}</b> ({Math.round(q.savingPct * 100)}%) vs {rm(q.ownLorry)} on your own half-empty lorry.</div>
+          <div className="card ok small">You save <b>{rm(q.ownLorry - q.total)}</b> ({Math.round(((q.ownLorry - q.total) / q.ownLorry) * 100)}%) including the fee, vs about {rm(q.ownLorry)} for {q.pallets} pallets on your own half-empty lorry.</div>
+          <p className="tiny muted">This lorry runs once {10} or more pallets are booked. If it doesn't fill, your pallets move to next Thursday at no charge, or you can cancel for a full refund.</p>
           <p className="tiny muted">One fixed price shown before you book. No hidden fees.</p>
         </div>
       </div>
@@ -188,9 +189,10 @@ function Book() {
         </button>
       )}
 
+      {step === 2 && <ScrollToMe />}
       {step === 2 && (
         <div className="card stack">
-          <h2>Pay securely</h2>
+          <h2 id="pay">Pay securely</h2>
           <div className="grid4">
             {["FPX online banking", "DuitNow QR", "Islamic pay-later partner"].map((m) => (
               <label key={m} className={`card row ${method === m ? "soft" : ""}`} style={{ cursor: "pointer", boxShadow: "none" }}>
@@ -210,7 +212,7 @@ function Book() {
       {step === 3 && (
         <div className="card ok stack">
           <h2>You're booked on {op.fmtDate(d.date)}</h2>
-          <p className="small">Next: stick one numbered, tamper-evident seal on each pallet. The driver scans them at pickup, and every scan is added to your Halal Passport.</p>
+          <p className="small">Next: stick one numbered, tamper-evident seal on each pallet. The driver scans them at pickup, and every scan is added to your trip record.</p>
           <div className="row wrap">
             <Link className="btn" to={`/sme/documents/${mineHere!.id}`}>Print seal tags <ArrowRight size={16} /></Link>
             <Link className="btn ghost" to={`/sme/shipments/${mineHere!.id}`}>Track shipment</Link>
@@ -262,7 +264,7 @@ function Shipment() {
           </div>} />
       )}
       <div className="grid4">
-        <Stat v={h ? h.plate : "—"} l={h ? `${h.name} · MS 2400` : "lorry assigned after bookings close"} />
+        <Stat v={h ? h.plate : "—"} l={h ? `${h.name} · MS 2400-1` : "lorry assigned after bookings close"} />
         <Stat v={`${b.sealIds.filter((x) => s.seals.find((z) => z.id === x)!.status !== "issued").length}/${b.pallets}`} l="seals scanned onto the lorry" />
         <Stat v={rm(b.total)} l="fixed price paid" />
       </div>
@@ -287,24 +289,24 @@ function Documents() {
   const d = op.dep(s, b.depId);
   return (
     <div className="stack lg">
-      <PageHead title="Trip records & seals" note="Seal tags to print, your receipt, and the QR your buyer scans (the Halal Passport)."
-        action={<select className="input noprint" style={{ width: "auto" }} value={b.id} onChange={(e) => (location.hash = `#/sme/documents/${e.target.value}`)}>
+      <PageHead title="Trip records & seals" note="Seal tags to print, your receipt, and the QR your buyer scans to check the trip."
+        action={<select className="input noprint" aria-label="Choose shipment" style={{ width: "auto" }} value={b.id} onChange={(e) => (location.hash = `#/sme/documents/${e.target.value}`)}>
           {paid.map((x) => <option key={x.id} value={x.id}>{x.code} · {op.fmtDate(op.dep(s, x.depId).date)}</option>)}
         </select>} />
       <div className="grid2" style={{ alignItems: "start" }}>
         <div className="card stack" style={{ textAlign: "center", justifyItems: "center" }}>
-          <h2>Halal Passport</h2>
+          <h2>Buyer QR: trip record</h2>
           <p className="small muted">Send this to your buyer. They scan it and see every halal check on the trip. No app or account needed.</p>
           {link ? <QR value={link} size={230} /> : <div style={{ height: 230 }} />}
           <div className="mono small">{b.code}</div>
           <div className="row wrap noprint" style={{ justifyContent: "center" }}>
             <a className="btn" href={link || undefined} target="_blank" rel="noreferrer">Open as the buyer ↗</a>
-            <button className="btn ghost" disabled={!link} onClick={() => navigator.clipboard?.writeText(link).then(() => toast("Passport link copied.", "ok"))}>Copy link</button>
-            <a className="btn ghost" href={link ? `https://wa.me/?text=${encodeURIComponent("Halal Passport for " + b.code + ": " + link)}` : undefined} target="_blank" rel="noreferrer">WhatsApp</a>
+            <button className="btn ghost" disabled={!link} onClick={() => { const fallback = () => window.prompt("Copy this link for your buyer:", link); try { navigator.clipboard ? navigator.clipboard.writeText(link).then(() => toast("Link copied. Paste it to your buyer.", "ok"), fallback) : fallback(); } catch { fallback(); } }}>Copy link</button>
+            <a className="btn ghost" href={link ? `https://wa.me/?text=${encodeURIComponent("HalalLoop trip record for " + b.code + ": " + link)}` : undefined} target="_blank" rel="noreferrer">WhatsApp</a>
           </div>
         </div>
         <div className="card stack">
-          <div className="row between"><h2>Receipt</h2><button className="btn ghost sm noprint" onClick={() => window.print()}>🖨 Print</button></div>
+          <div className="row between"><h2>Receipt</h2><button className="btn ghost sm noprint" onClick={() => window.print()}>Print</button></div>
           <div className="small muted">{me.company} · {b.code} · {op.fmtDateY(b.created)}</div>
           <div className="row between small"><span>{b.pallets} pallets × {rm(PRICE_PER_PALLET)} · {d.route}</span><b>{rm(b.pallets * PRICE_PER_PALLET)}</b></div>
           <div className="row between small"><span>Weekly booking fee</span><b>{rm(b.total - b.pallets * PRICE_PER_PALLET)}</b></div>
@@ -313,8 +315,8 @@ function Documents() {
           <div className="tiny muted">Held by the payment partner until delivery. 85% goes to the certified lorry company.</div>
         </div>
       </div>
-      <div className="card stack">
-        <div className="row between"><h2>Halal seal tags</h2><button className="btn ghost sm noprint" onClick={() => window.print()}>🖨 Print tags</button></div>
+      <div className="card stack tags-print">
+        <div className="row between"><h2>Numbered seal tags</h2><button className="btn ghost sm noprint" onClick={() => { document.body.classList.add("print-tags"); window.print(); document.body.classList.remove("print-tags"); }}>Print tags</button></div>
         <p className="small muted">Wrap each pallet and stick one numbered seal on it. The driver scans these at pickup; unknown pallets are refused.</p>
         <div className="grid4">
           {b.sealIds.map((sid) => {
@@ -323,6 +325,7 @@ function Documents() {
               <div className="seal-tag" key={sid}>
                 <QR value={sid} size={120} />
                 <div className="mono" style={{ fontWeight: 800 }}>{sid}</div>
+                <div className="tiny">{me.company} · {b.code}</div>
                 <div className="tiny">{{ issued: "Not loaded yet", loaded: "On the lorry", intact: "Intact at port ✓", broken: "Broken ✕" }[st]}</div>
               </div>
             );
@@ -358,4 +361,10 @@ function Certificate() {
       <p className="tiny muted">HalalLoop never issues halal certificates. Only JAKIM and state religious councils do.</p>
     </div>
   );
+}
+
+/** Brings the payment card into view right after a reservation. */
+function ScrollToMe() {
+  useEffect(() => { setTimeout(() => document.getElementById("pay")?.scrollIntoView({ behavior: "smooth", block: "center" }), 50); }, []);
+  return null;
 }

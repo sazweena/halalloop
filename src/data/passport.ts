@@ -11,7 +11,7 @@ export function passportOf(s: State, b: Booking): PassportData {
   const h = s.hauliers.find((x) => x.id === d.haulierId);
   return {
     id: b.code, company: sme.company, product: sme.product, route: d.route, departure: d.date, pallets: b.pallets,
-    cert: sme.certNo, lorry: h ? `${h.plate} (MS 2400)` : "To be assigned", events: b.chain,
+    cert: sme.certNo, lorry: h ? `${h.plate} (MS 2400-1)` : "To be assigned", events: b.chain,
   };
 }
 

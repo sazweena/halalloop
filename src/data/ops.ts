@@ -52,7 +52,7 @@ export function signUpSme(
   if (f.password.length < 6) fail("Password needs at least 6 characters.");
   if (s.users.some((u) => u.email === email)) fail("This email already has an account.");
   const certified = f.certNo.trim().length > 0;
-  if (certified && f.certExpiry < now) fail("This halal certificate has expired. Renew it with JAKIM, or join Halal-Ready.");
+  if (certified && f.certExpiry < now) fail("This halal certificate has expired. Renew it with JAKIM first.");
   const id = nextId(s, "SME");
   const row: Sme = {
     id, company: f.company.trim(), owner: f.owner.trim(), park: f.park, product: f.product.trim() || "Halal food products",
@@ -67,7 +67,7 @@ export function signUpSme(
 
 export function setSmeStatus(s: State, smeId: string, status: "approved" | "rejected") {
   const x = sme(s, smeId);
-  if (!x.certNo) fail("This SME has no halal certificate yet. They stay in the Halal-Ready programme.");
+  if (!x.certNo) fail("This SME has no halal certificate yet. They can book once JAKIM certifies them.");
   x.status = status;
 }
 
@@ -112,7 +112,7 @@ export function pay(s: State, bookingId: string, now = Date.now()) {
   const b = s.bookings.find((x) => x.id === bookingId) ?? fail("Booking not found");
   if (b.status !== "unpaid") fail("This booking is already paid.");
   b.status = "paid";
-  record(b, "paid", "Payment partner", `${rm(b.total)} held until delivery`, now);
+  record(b, "paid", "Payment partner", "Payment held until delivery", now);
   for (let i = 0; i < b.pallets; i++) {
     const seal: Seal = { id: "HL-" + String(4000 + ++s.seq), bookingId: b.id, status: "issued" };
     s.seals.push(seal);
@@ -157,7 +157,7 @@ export function assignLorry(s: State, depId: string, haulierId: string, now = Da
   const d = dep(s, depId);
   const h = s.hauliers.find((x) => x.id === haulierId) ?? fail("Lorry company not found");
   if (d.status !== "closed" && d.status !== "assigned") fail("Close bookings before assigning a lorry.");
-  if (h.expiry < d.date) fail(`${h.name}'s MS 2400 certificate expires before this trip.`);
+  if (h.expiry < d.date) fail(`${h.name}'s MS 2400-1 certificate expires before this trip.`);
   d.haulierId = haulierId;
   d.status = "assigned";
   recordRun(s, d, "lorry_assigned", "HalalLoop", `${h.plate} · ${h.name} · MS 2400-1 ${h.ms2400}`, now);
@@ -169,7 +169,7 @@ export function releasePayout(s: State, depId: string, now = Date.now()) {
   p.status = "released";
   p.releasedAt = now;
   const d = dep(s, depId);
-  recordRun(s, d, "payout", "Payment partner", `${rm(p.amount)} (85%) released to the lorry company`, now);
+  recordRun(s, d, "payout", "Payment partner", "85% of pallet charges released to the lorry company", now);
   s.alerts.forEach((a) => a.depId === depId && a.level === "info" && (a.open = false));
 }
 

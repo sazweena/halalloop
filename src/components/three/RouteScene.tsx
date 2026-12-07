@@ -64,7 +64,7 @@ function Land() {
       <mesh geometry={island} rotation={[Math.PI / 2, 0, 0]} position={[0, 0.0, 0]} scale={[1, -1, 1]} receiveShadow>
         <meshStandardMaterial color="#e6ecdc" roughness={1} />
       </mesh>
-      <Label3D text="Penang Island" position={[-5.5, 0.3, 0.4]} opacity={0.85} />
+      <Label3D text="Penang Island" position={[-5.5, 0.4, 0.4]} opacity={0.85} size={0.5} />
       {hills.map((h, i) => (
         <mesh key={i} position={[h.x, 0.18 + h.s * 0.35, h.z]} castShadow>
           <coneGeometry args={[h.s * 0.9, h.s * 0.9, 6]} />
@@ -76,7 +76,7 @@ function Land() {
         <circleGeometry args={[2.1, 40]} />
         <meshStandardMaterial color="#f6efe2" roughness={1} />
       </mesh>
-      <Label3D text="Kedah Halal Park" position={[4.1, 0.25, -6.7]} opacity={0.9} />
+      <Label3D text="Kedah Halal Park" position={[4.1, 0.4, -6.7]} opacity={0.9} size={0.5} />
     </group>
   );
 }
@@ -109,7 +109,7 @@ function Factory({ x, z, name, state, compact }: { x: number; z: number; name: s
         </mesh>
       )}
       {!compact && (
-        <Label3D text={`${state === "done" ? "✓ " : ""}${name}`} position={[0, 1.0, 0]} tone={state === "done" ? "ok" : state === "now" ? "now" : "plain"} size={0.28} />
+        <Label3D text={`${state === "done" ? "✓ " : ""}${name}`} position={[0, 1.0, 0]} tone={state === "done" ? "ok" : state === "now" ? "now" : "plain"} size={state === "now" ? 0.55 : 0.45} />
       )}
     </group>
   );
@@ -141,7 +141,7 @@ function Port() {
           <mesh position={[-0.35, 1.2, 0]} castShadow><boxGeometry args={[1.0, 0.07, 0.08]} /><meshStandardMaterial color="#f2b84b" /></mesh>
         </group>
       ))}
-      <Label3D text="Penang Port" position={[PORT[0], 1.25, PORT[1] + 0.5]} tone="port" />
+      <Label3D text="Penang Port" position={[PORT[0], 1.3, PORT[1] + 0.5]} tone="port" size={0.6} />
     </group>
   );
 }
@@ -167,7 +167,7 @@ function Lorry({ curve, target, phase, locked, alert }: { curve: THREE.CatmullRo
   });
   return (
     <group ref={ref}>
-      <group>
+      <group scale={1.7}>
         <mesh position={[0, 0.27, -0.12]} castShadow>
           <boxGeometry args={[0.36, 0.36, 0.62]} />
           <meshStandardMaterial color="#ffffff" roughness={0.5} />
@@ -192,7 +192,7 @@ function Lorry({ curve, target, phase, locked, alert }: { curve: THREE.CatmullRo
         ))}
       </group>
       {(locked || alert) && (
-        <Label3D text={alert ? "Exception raised" : "Door locked · GPS on"} position={[0, 0.85, 0]} tone={alert ? "bad" : "ok"} size={0.26} />
+        <Label3D text={alert ? "Exception raised" : "Door locked · GPS on"} position={[0, 1.35, 0]} tone={alert ? "bad" : "ok"} size={0.48} />
       )}
     </group>
   );
@@ -226,7 +226,7 @@ export default function RouteScene({ stops, phase, stopIndex, alert, locked, com
     phase === "transit" ? stopT[n - 1] : 1;
   const progress = phase === "transit" ? 0.94 : phase === "arrived" ? 1 : target;
   return (
-    <Canvas shadows dpr={[1, 2]} camera={{ position: compact ? [1.5, 11, 8.5] : [2.5, 9.5, 9], fov: compact ? 42 : 40 }} gl={{ antialias: true, preserveDrawingBuffer: true }}>
+    <Canvas shadows="percentage" dpr={[1, 2]} camera={{ position: compact ? [1.2, 10, 8] : [1.8, 8.2, 7.6], fov: compact ? 42 : 42 }} gl={{ antialias: true }}>
       <color attach="background" args={["#e9f1f7"]} />
       <fog attach="fog" args={["#e9f1f7", 18, 34]} />
       <ambientLight intensity={0.75} />

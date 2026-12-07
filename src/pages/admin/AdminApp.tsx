@@ -27,12 +27,19 @@ const DEP_STATUS: Record<Departure["status"], [string, string]> = {
   delivered: ["Delivered", "ok"],
 };
 
+/** Earned = delivered runs only, net of payment, insurance and seal costs. Held = paid but not yet delivered. */
 function revenue(s: State) {
-  const live = s.bookings.filter((b) => b.status !== "unpaid" && b.status !== "cancelled");
-  const pallets = live.reduce((n, b) => n + b.pallets, 0);
-  const commission = pallets * PRICE_PER_PALLET * COMMISSION_RATE;
-  const fees = live.length * BOOKING_FEE;
-  return { pallets, bookings: pallets * PRICE_PER_PALLET + fees, commission, fees, total: commission + fees };
+  const done = s.departures.filter((d) => d.status === "delivered");
+  let earned = 0, delivered = 0;
+  for (const d of done) {
+    const bs = op.bookingsOf(s, d.id);
+    const pallets = bs.reduce((n, b) => n + b.pallets, 0);
+    const e = tripEconomics(pallets, bs.length);
+    earned += e.keep - Math.max(0, HAULIER_FLOOR - e.haulier);
+    delivered += e.bookings + e.fees;
+  }
+  const held = s.bookings.filter((b) => ["paid", "loaded"].includes(b.status)).reduce((n, b) => n + b.total, 0);
+  return { delivered, held, total: earned, COMMISSION_RATE, BOOKING_FEE };
 }
 
 export default function AdminApp() {
@@ -84,7 +91,7 @@ function Overview() {
   return (
     <div className="stack lg">
       <PageHead title="Control tower" note="What needs doing now, where the lorry is, and any halal exceptions." />
-      <div className="grid2" style={{ alignItems: "start", gridTemplateColumns: "minmax(300px, 1fr) minmax(300px, 1.3fr)" }}>
+      <div className="grid2 tower">
         <Todo />
         {focus && (
           <RouteView {...routeFor(s, focus)} height={330} compact hud={
@@ -97,8 +104,8 @@ function Overview() {
       <div className="grid4">
         <Stat icon={Users} v={s.smes.filter((x) => x.status === "approved").length} l="certified exporters active" />
         <Stat icon={Gauge} v={`${Math.round(avgFill * 100)}%`} l="average lorry fill (delivered runs)" />
-        <Stat icon={Banknote} v={rm(r.bookings)} l="paid by exporters so far" />
-        <Stat icon={Wallet} v={rm(r.total)} l="HalalLoop keeps (15% + booking fees)" color="var(--green)" />
+        <Stat icon={Banknote} v={rm(r.delivered)} l={`paid by exporters on delivered runs · ${rm(r.held)} held for runs not yet delivered`} />
+        <Stat icon={Wallet} v={rm(r.total)} l="HalalLoop earned on delivered runs (15% + fees, after costs)" color="var(--green)" />
         <Stat icon={ShieldAlert} v={broken} l="halal breaches (broken seals)" color={broken ? "var(--red)" : "var(--green)"} />
       </div>
       <div className="grid2" style={{ alignItems: "start" }}>
@@ -173,7 +180,7 @@ function Lorries() {
           <tbody>
             {deps.map((d) => (
               <tr key={d.id} style={{ cursor: "pointer" }} onClick={() => nav(`/ops/lorries/${d.id}`)}>
-                <td><b>{d.code}</b></td>
+                <td><Link to={`/ops/lorries/${d.id}`} onClick={(e) => e.stopPropagation()}><b>{d.code}</b></Link></td>
                 <td>{op.fmtDate(d.date)}</td>
                 <td className="small">{d.route}</td>
                 <td>{op.palletsOn(s, d.id)}/14</td>
@@ -237,8 +244,8 @@ function LorryDetail() {
             {(d.status === "closed" || d.status === "assigned") && (
               <>
                 <label className="field">Assign a halal-certified lorry
-                  <select className="input" value={hId} onChange={(e) => setHId(e.target.value)}>
-                    {s.hauliers.map((x) => <option key={x.id} value={x.id}>{x.plate} · {x.name} · MS 2400 to {op.fmtDateY(x.expiry)}</option>)}
+                  <select className="input" aria-label="Lorry company" value={hId} onChange={(e) => setHId(e.target.value)}>
+                    {s.hauliers.map((x) => <option key={x.id} value={x.id}>{x.plate} · {x.name} · MS 2400-1 to {op.fmtDateY(x.expiry)}</option>)}
                   </select>
                 </label>
                 <button className="btn block" onClick={() => act((st) => op.assignLorry(st, d.id, hId), "Lorry assigned. The driver can see the run now.")}>{d.status === "assigned" ? "Change lorry" : "Assign lorry"}</button>
@@ -264,7 +271,9 @@ function LorryDetail() {
             <div className="row between small"><span>HalalLoop commission (15%)</span><b>{rm(econ.commission)}</b></div>
             <div className="row between small"><span>Booking fees ({paid.length} SMEs × RM{BOOKING_FEE})</span><b>{rm(econ.fees)}</b></div>
             <div className="row between small"><span>Payment, insurance & seals</span><b>−{rm(econ.costs)}</b></div>
-            <div className="row between" style={{ borderTop: "1px solid var(--line)", paddingTop: 8 }}><b>What HalalLoop keeps</b><b style={{ color: "var(--green)" }}>{rm(econ.keep)}</b></div>
+            {econ.haulier < HAULIER_FLOOR && econ.bookings > 0 && <div className="row between small"><span>Top-up to the lorry company's {rm(HAULIER_FLOOR)} floor</span><b>−{rm(HAULIER_FLOOR - econ.haulier)}</b></div>}
+            {(() => { const k = econ.keep - (econ.bookings > 0 ? Math.max(0, HAULIER_FLOOR - econ.haulier) : 0); return (
+              <div className="row between" style={{ borderTop: "1px solid var(--line)", paddingTop: 8 }}><b>What HalalLoop keeps</b><b style={{ color: k < 0 ? "var(--red)" : "var(--green)" }}>{k < 0 ? "−" : ""}{rm(Math.abs(k))}</b></div>); })()}
             <p className="tiny muted">The lorry company is guaranteed at least {rm(HAULIER_FLOOR)} per run. At {Math.round(econ.haulier)} ({Math.round(HAULIER_SHARE * 100)}%) {econ.haulier >= HAULIER_FLOOR ? "this run is above the floor, so no top-up." : `HalalLoop would top up ${rm(HAULIER_FLOOR - econ.haulier)}, which is why runs need ${DISPATCH_MIN}+ pallets.`}</p>
           </div>
         </div>
@@ -359,7 +368,7 @@ function Hauliers() {
       <PageHead title="Lorry companies" note="Only MS 2400-certified (halal transport) lorry companies can be assigned. A certificate that expires before the trip is blocked automatically." />
       <div className="card tablewrap">
         <table className="t">
-          <thead><tr><th>Company</th><th>Lorry</th><th>Driver</th><th>MS 2400 certificate</th><th>Trips</th></tr></thead>
+          <thead><tr><th>Company</th><th>Lorry</th><th>Driver</th><th>MS 2400-1 certificate</th><th>Trips</th></tr></thead>
           <tbody>
             {s.hauliers.map((h) => {
               const soon = h.expiry - now < 30 * 86_400_000;
@@ -413,7 +422,7 @@ function Ledger() {
   return (
     <div className="stack lg">
       <PageHead title="Trip records" note="Every check is written in order, and each step carries a fingerprint of the one before. If anyone edits a past step, the record shows it." />
-      <select className="input" value={id} onChange={(e) => setId(e.target.value)} style={{ maxWidth: 520 }}>
+      <select className="input" aria-label="Choose trip record" value={id} onChange={(e) => setId(e.target.value)} style={{ maxWidth: 520 }}>
         {live.map((x) => <option key={x.id} value={x.id}>{x.code} · {op.sme(s, x.smeId).company} · {op.fmtDate(op.dep(s, x.depId).date)}</option>)}
       </select>
       {b && (
@@ -446,7 +455,7 @@ function Settings() {
       </div>
       <div className="card stack small">
         <h2>Going live</h2>
-        <p>This build stores data in the browser so it works offline. Production swaps the storage adapter (<span className="mono">src/data/store.ts</span>) for a cloud database and real sign-in; every screen and rule stays the same.</p>
+        <p>This build keeps its data in your browser so it works offline. The live service uses a cloud database and real sign-in; every screen and rule stays the same.</p>
         <p>Payments are simulated here; production uses a licensed payment partner holding funds until delivery.</p>
       </div>
     </div>

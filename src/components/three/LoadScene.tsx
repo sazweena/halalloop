@@ -108,7 +108,7 @@ function Lorry({ slots, spin }: { slots: LoadSlot[]; spin: boolean }) {
 
 export default function LoadScene({ slots, spin = false }: { slots: LoadSlot[]; spin?: boolean }) {
   return (
-    <Canvas shadows dpr={[1, 2]} camera={{ position: [6.4, 4.4, 2.2], fov: 34 }} gl={{ antialias: true, preserveDrawingBuffer: true }}>
+    <Canvas shadows="percentage" dpr={[1, 2]} camera={{ position: [6.4, 4.4, 2.2], fov: 34 }} gl={{ antialias: true }}>
       <color attach="background" args={["#f2f4f7"]} />
       <ambientLight intensity={0.8} />
       <directionalLight position={[5, 8, 4]} intensity={1.2} castShadow shadow-mapSize={[1024, 1024]} />
